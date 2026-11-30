@@ -12,8 +12,18 @@ const cartBoxes = require('../db/choice-boxes');
 const promoCodes = require('../db/promo-codes');
 const openingHours = require('../db/opening-hours');
 const customers = require('../db/customers');
+const printer = require('../db/sunmi-printer');
+const { renderEscPos, renderHtml } = require('../db/bill');
 
 const router = express.Router();
+// every printer action sends a real job to the kitchen, so even a signed-in admin is kept from flooding it
+const printerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many print requests. Please wait a while and try again.' },
+});
 const orderDeleteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -373,6 +383,97 @@ router.put('/promo-codes', asyncHandler(async (req, res) => {
   } catch (error) {
     console.error('Could not save the promo codes:', error.message);
     res.status(500).json({ error: 'Could not save the promo codes.' });
+  }
+}));
+
+// ---- SUNMI cloud printer (Admin -> Printer) ----
+// The App key is write-only: it is saved here but never returned. A 401/403 would log the admin out of the page,
+// so a printer problem is reported with 409 (not set up), 404 (no such order) or 502 (SUNMI said no / unreachable).
+function sendPrinterResult(res, result) {
+  if (result.code === 'NOT_CONFIGURED') return res.status(409).json(result);
+  if (result.code === 'NOT_FOUND') return res.status(404).json(result);
+  return res.status(result.ok ? 200 : 502).json(result);
+}
+
+// GET /api/admin/printer -> { settings, jobs, jobsTableMissing }
+router.get('/printer', asyncHandler(async (req, res) => {
+  try {
+    const [settings, log] = await Promise.all([printer.getAdminSettings(), printer.listJobs()]);
+    res.json({ settings, jobs: log.jobs, jobsTableMissing: log.tableMissing });
+  } catch (error) {
+    console.error('Could not load the printer settings:', error.message);
+    res.status(500).json({ error: 'Could not load the printer settings.' });
+  }
+}));
+
+// PUT /api/admin/printer { appId, appKey (empty = keep the saved one), sn, autoPrint: off|delivery|all, copies, paperWidth }
+router.put('/printer', asyncHandler(async (req, res) => {
+  try {
+    const checked = printer.validate(req.body, await printer.getSavedForValidation());
+    if (!checked.ok) return res.status(400).json({ error: checked.message });
+    await printer.saveSettings(checked.value);
+    res.json({ settings: await printer.getAdminSettings() });
+  } catch (error) {
+    console.error('Could not save the printer settings:', error.message);
+    res.status(500).json({ error: 'Could not save the printer settings.' });
+  }
+}));
+
+// POST /api/admin/printer/check -> is SUNMI accepting the credentials, and is the printer online?
+router.post('/printer/check', printerLimiter, asyncHandler(async (req, res) => {
+  try {
+    sendPrinterResult(res, await printer.checkConnection());
+  } catch (error) {
+    console.error('Printer check failed:', error.message);
+    res.status(500).json({ error: 'Could not check the printer.' });
+  }
+}));
+
+// POST /api/admin/printer/test -> prints a made-up delivery bill (with an Arabic / Chinese line)
+router.post('/printer/test', printerLimiter, asyncHandler(async (req, res) => {
+  try {
+    sendPrinterResult(res, await printer.printTest());
+  } catch (error) {
+    console.error('Test print failed:', error.message);
+    res.status(500).json({ error: 'Could not send the test print.' });
+  }
+}));
+
+// POST /api/admin/printer/jobs/:id/status -> ask SUNMI what happened to one job
+router.post('/printer/jobs/:id/status', printerLimiter, asyncHandler(async (req, res) => {
+  if (!/^[1-9]\d{0,15}$/.test(String(req.params.id))) return res.status(404).json({ error: 'Print job not found.' });
+  try {
+    sendPrinterResult(res, await printer.jobStatus(Number(req.params.id)));
+  } catch (error) {
+    console.error('Print status check failed:', error.message);
+    res.status(500).json({ error: 'Could not check the print job.' });
+  }
+}));
+
+// GET /api/admin/orders/:ref/bill -> { bill, text, html }: the bill for any order (what the printer prints, as text and as a page)
+router.get('/orders/:id/bill', asyncHandler(async (req, res) => {
+  const ref = parseOrderRef(req.params.id);
+  if (!ref) return res.status(404).json({ error: 'Order not found' });
+  try {
+    const [order, settings] = await Promise.all([printer.loadOrder(ref), printer.getSettings().catch(() => ({ paperWidth: 80 }))]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    const bill = printer.billFor(order);
+    res.json({ bill, text: renderEscPos(bill, { columns: settings.paperWidth === 58 ? 32 : 48 }).text, html: renderHtml(bill) });
+  } catch (error) {
+    console.error('Could not build the bill:', error.message);
+    res.status(500).json({ error: 'Could not build the bill.' });
+  }
+}));
+
+// POST /api/admin/orders/:ref/print -> (re)print an order's bill on the kitchen printer, whatever its type or status
+router.post('/orders/:id/print', printerLimiter, asyncHandler(async (req, res) => {
+  const ref = parseOrderRef(req.params.id);
+  if (!ref) return res.status(404).json({ error: 'Order not found' });
+  try {
+    sendPrinterResult(res, await printer.printOrder(ref, { source: 'manual' }));
+  } catch (error) {
+    console.error('Could not print the order:', error.message);
+    res.status(500).json({ error: 'Could not print the order.' });
   }
 }));
 
