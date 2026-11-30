@@ -338,6 +338,39 @@ Default maps, no API keys: Leaflet (served from `/vendor/leaflet`), OpenStreetMa
 - **Kitchen ticket:** every order card has **Print ticket**: a narrow (80 mm) English ticket with order number, time, pick-up/delivery, customer, mobile, address, items with quantities, notes, totals and payment status, printed through the browser's print dialog.
 - Not built (needs details from the client): tracking pixels (Meta / TikTok / Google Analytics need their IDs and a cookie banner) and the Moyasar live keys / webhook set-up (an operations task; the webhook code already exists).
 
+## SUNMI NT311 cloud printer: bills for orders (30/11/2026)
+
+Flow: customer pays -> Moyasar sends `payment_paid` to `/api/orders/payment/webhook` (or the customer's browser confirms) -> the server verifies the payment, marks the order paid, and **once** builds the bill and pushes it to the printer through the SUNMI Cloud Print API -> the NT311 prints it. Printing runs in the background: a printer problem can never fail a payment.
+
+**Set up (once)**
+1. Supabase SQL Editor: run `db/08_printer.sql` (the print log). Printing works without it, but Admin cannot list jobs.
+2. In your SUNMI Cloud Print account, create an app (App ID + App key) and bind the printer's serial number (the SN on the label under the NT311).
+3. Admin -> **Printer**: enter App ID, App key, SN. Choose *Delivery orders only* (default), *All paid orders* or *Off*, copies, and 80 mm / 58 mm paper. Save.
+4. Press **Check connection** (does SUNMI accept the credentials, is the printer online?), then **Print test bill**.
+5. Make sure `MOYASAR_WEBHOOK_SECRET` is set and the webhook URL shown in the Printer tab is registered in Moyasar for `payment_paid`.
+
+`SUNMI_APP_ID`, `SUNMI_APP_KEY`, `SUNMI_PRINTER_SN` in the environment fill anything left empty in Admin. The App key is write-only: it is never sent back to the browser.
+
+**What prints.** A bill per order: order number and DELIVERY / PICK UP in large type, time (Riyadh), customer name, mobile and address, items with quantities and line totals, subtotal, discount (with promo code), delivery fee, total, payment state and the customer's note. The delivery fee is not stored on the order, so it is worked out as `total - (subtotal - discount)`.
+
+**Admin.** Orders tab: **Bill** (opens the printable bill) and **Kitchen printer** (prints or re-prints any order, whatever its type or status). Printer tab: setup, webhook address, connection check, test bill, and the last 30 print jobs with **Reprint** and **Check** (asks SUNMI what happened to a job).
+
+| Endpoint (admin only) | Does |
+|---|---|
+| `GET/PUT /api/admin/printer` | read / save settings (App key never returned; empty key = keep) |
+| `POST /api/admin/printer/check` | check credentials + online state |
+| `POST /api/admin/printer/test` | print the made-up test bill |
+| `POST /api/admin/printer/jobs/:id/status` | ask SUNMI about one job (the job list comes with `GET /printer`) |
+| `GET /api/admin/orders/:id/bill` | bill as `{ bill, text, html }` |
+| `POST /api/admin/orders/:id/print` | print an order now |
+
+**Developer notes**
+- Code: `db/sunmi-printer.js` (settings, signing, API calls, jobs), `db/bill.js` (bill + three renderings), `db/escpos.js` (ESC/POS builder). Hook: `updateOrderFromPayment` in `routes/orders.js`.
+- Tests: `npm test` (mock SUNMI server + in-memory database; includes the real Moyasar webhook route printing exactly once).
+- **Verify against your real account.** SUNMI's own signing page could not be fetched while building this, so the request signing (`Sunmi-Appid / Timestamp / Nonce / Sign` headers, HMAC-SHA256 of body + appid + timestamp + nonce), the field names (`sn`, `trade_no`, `content` as hex, `count`, `order_type`) and the success codes (`SUCCESS_CODES` in `db/sunmi-printer.js`) follow SUNMI's v2 open API as documented in its SDKs. The tests prove the code is consistent with that rule, not that SUNMI agrees. **Check connection** shows SUNMI's own answer, so a mismatch is visible immediately and is a one-line change in that file.
+- **Arabic / Chinese text.** The bill is sent as UTF-8 text. English bills are safe; whether Arabic or Chinese customer names and addresses print correctly depends on the NT311's own character handling. The test bill has one line of each: look at it before relying on it. If Arabic comes out wrong, the fix is to send those lines as an image.
+- Admin texts for the new Printer tab are English only for now (other languages fall back to English).
+
 ## Location link and checkout maps (15/11/2026)
 - **Location button.** The Map link (Admin -> Contact) should be the Google Maps *Share* link (`https://maps.app.goo.gl/...`), never a screenshot, so each customer sees Google Maps in their own phone language. Language parameters (`hl`, `lang`, `language`) are now removed automatically when the link is saved, and from links saved earlier when they are read (`stripLanguageParams` in `routes/contact.js`). Other parts of the link are left alone.
 - **Google Maps.** Set `GOOGLE_MAP_API` in Render to use Google Maps as the default checkout map in English and Arabic. The map selector offers Google Maps and satellite; the street map is used as a fallback if Google Maps cannot load. The key is delivered to the browser for the Maps JavaScript API; restrict it to your website's HTTP referrers in Google Cloud.

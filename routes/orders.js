@@ -11,6 +11,7 @@ const deliveryZone = require('../db/delivery-zone');
 const contactRoutes = require('./contact');
 const openingHours = require('../db/opening-hours');
 const promoCodes = require('../db/promo-codes');
+const printer = require('../db/sunmi-printer');
 
 const router = express.Router();
 
@@ -362,7 +363,13 @@ async function updateOrderFromPayment(payment, orderToken) {
     .maybeSingle();
   if (updateErr) throw Object.assign(new Error('Could not save the payment status.'), { status: 500, cause: updateErr });
 
-  if (updated) return updated;
+  if (updated) {
+    // `updated` only comes back for the one call that really moved the order to paid (the webhook and the browser's
+    // confirm call can both arrive; the second one finds it already paid). That is the moment to print the bill on the
+    // SUNMI kitchen printer (Admin -> Printer). It runs in the background and can never fail the payment.
+    if (updated.payment_status === 'paid') printer.autoPrint(updated);
+    return updated;
+  }
   const { data: latest, error: latestErr } = await supabase
     .from('orders')
     .select('id, order_number, order_token, customer_name, customer_phone, delivery_type, delivery_address, status, payment_status, payment_method, subtotal, total, moyasar_payment_id, order_items(name_snapshot, quantity, line_total)')

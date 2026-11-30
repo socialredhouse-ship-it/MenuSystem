@@ -332,6 +332,14 @@
   .opt-yes{color:#6fcf97; font-weight:700;}
   .hours-now{margin:0 0 12px; font-weight:700;}
   .hours-now.is-open{color:#6fcf97;} .hours-now.is-closed{color:#e0716d;}
+  .printer-url{display:flex; gap:8px; align-items:center;}
+  .printer-url input{flex:1 1 auto; margin-top:0; direction:ltr;}
+  .printer-preview{margin:10px 0 0; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; font:12px/1.35 ui-monospace,Menlo,Consolas,monospace; white-space:pre; overflow-x:auto; max-width:100%; direction:ltr; text-align:left;}
+  .job-pill{display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;}
+  .job-pill.sent{background:rgba(76,175,125,.15); color:var(--green);}
+  .job-pill.failed{background:rgba(184,53,43,.18); color:#ff9085;}
+  .job-pill.queued{background:rgba(227,178,60,.15); color:var(--gold);}
+  .job-actions{white-space:nowrap;} .job-actions .action-btn{padding:5px 8px; margin-inline-end:4px;}
   .hours-modes{display:flex; flex-direction:column; gap:8px; margin-bottom:12px;}
   .hours-modes label{display:flex; align-items:center; gap:8px; cursor:pointer;}
   #hoursBody, #hoursBody tr{display:block;}
@@ -389,6 +397,7 @@
       <button class="admin-tab" data-panel="customersPanel" type="button" data-ui="custTab">Customers</button>
       <button class="admin-tab" data-panel="promoPanel" type="button" data-ui="promoTab">Promo codes</button>
       <button class="admin-tab" data-panel="hoursPanel" type="button" data-ui="hoursTab">Opening hours</button>
+      <button class="admin-tab" data-panel="printerPanel" type="button" data-ui="printerTab">Printer</button>
       <button class="admin-tab" data-panel="cartBoxesPanel" type="button" data-ui="cbTab">Cart boxes</button>
       <button class="admin-tab" data-panel="categoriesPanel" type="button" data-ui="categories">Categories</button>
       <button class="admin-tab" data-panel="menuPanel" type="button" data-ui="menuItems">Menu items</button>
@@ -456,6 +465,63 @@
           <button class="action-btn primary" id="hoursSaveBtn" type="button" data-ui="hoursSave">Save opening hours</button>
           <span class="form-note" id="hoursNote" role="status"></span>
         </div>
+      </div>
+    </section>
+
+    <section class="admin-panel" id="printerPanel" hidden>
+      <div class="panel-title"><h2 data-ui="printerTitle">Cloud printer (SUNMI NT311)</h2></div>
+
+      <form class="manager-form" id="printerForm" autocomplete="off">
+        <p class="form-note" style="margin:0 0 12px;" data-ui="printerHelp">Prints each paid order on the kitchen printer within seconds of payment.</p>
+        <p class="hours-now" id="printerStatus" role="status"></p>
+        <div class="form-grid compact">
+          <label><span data-ui="printerAppId">SUNMI App ID</span><input id="printerAppId" type="text" maxlength="64" autocomplete="off" spellcheck="false"></label>
+          <label><span data-ui="printerAppKey">SUNMI App key</span><input id="printerAppKey" type="password" maxlength="128" autocomplete="new-password" spellcheck="false"></label>
+          <label><span data-ui="printerSn">Printer serial number (SN)</span><input id="printerSn" type="text" maxlength="32" autocomplete="off" spellcheck="false"></label>
+          <label><span data-ui="printerAuto">Print automatically</span>
+            <select id="printerAuto">
+              <option value="delivery" data-ui="printerAutoDelivery">Delivery orders only</option>
+              <option value="all" data-ui="printerAutoAll">All paid orders</option>
+              <option value="off" data-ui="printerAutoOff">Off (manual only)</option>
+            </select></label>
+          <label><span data-ui="printerCopies">Copies</span><input id="printerCopies" type="number" min="1" max="5" step="1" value="1"></label>
+          <label><span data-ui="printerPaper">Paper width</span>
+            <select id="printerPaper"><option value="80">80 mm</option><option value="58">58 mm</option></select></label>
+        </div>
+        <div class="form-actions">
+          <button class="action-btn primary" id="printerSaveBtn" type="submit" data-ui="printerSave">Save printer settings</button>
+          <span class="form-note" id="printerNote" role="status"></span>
+        </div>
+      </form>
+
+      <div class="manager-form">
+        <h3 data-ui="printerWebhookTitle">Payment webhook</h3>
+        <p class="form-note" style="margin:0 0 10px;" data-ui="printerWebhookHelp">A paid order is printed when Moyasar reports payment_paid to this address.</p>
+        <label><span data-ui="printerWebhookUrl">Moyasar webhook URL (POST)</span>
+          <span class="printer-url"><input id="printerWebhookUrl" type="text" readonly><button class="action-btn" id="printerCopyBtn" type="button" data-ui="printerCopy">Copy</button></span>
+        </label>
+        <p class="form-note" id="printerWebhookState" role="status" style="margin-top:8px;"></p>
+      </div>
+
+      <div class="manager-form" id="printerTestBox">
+        <h3 data-ui="printerTestTitle">Test</h3>
+        <p class="form-note" style="margin:0 0 10px;" data-ui="printerTestHelp">The test bill is a made-up delivery order.</p>
+        <div class="form-actions" style="margin-top:0;">
+          <button class="action-btn" id="printerCheckBtn" type="button" data-ui="printerCheck">Check connection</button>
+          <button class="action-btn primary" id="printerTestBtn" type="button" data-ui="printerTestPrint">Print test bill</button>
+          <span class="form-note" id="printerResultNote" role="status"></span>
+        </div>
+        <pre class="printer-preview" id="printerPreview" hidden></pre>
+      </div>
+
+      <div class="manager-form">
+        <div class="toolbar"><h3 style="margin:0;" data-ui="printerJobsTitle">Recent print jobs</h3>
+          <button class="action-btn" id="printerJobsRefresh" type="button" data-ui="printerRefresh">Refresh</button></div>
+        <p class="form-note" id="printerJobsNote" role="status"></p>
+        <div class="table-scroll"><table class="cust-table"><thead><tr>
+          <th data-ui="printerColTime">Time</th><th data-ui="printerColOrder">Order</th><th data-ui="printerColSource">Source</th>
+          <th data-ui="printerColStatus">Status</th><th data-ui="printerColDetail">Detail</th><th></th>
+        </tr></thead><tbody id="printerJobsBody"></tbody></table></div>
       </div>
     </section>
 
@@ -1626,6 +1692,32 @@ Object.assign(ADMIN_UI_STRINGS.zh, {
   dangerOrdersCount:'{count} 个已取消订单', dangerOrdersCountOne:'1 个已取消订单', loadingDangerOrders:'正在加载已取消的订单…',
   invalidAdminPassword:'管理员密码不正确。', selectMaxOrders:'每次最多删除 500 个订单。',
 });
+// Printer tab (SUNMI NT311). English only for now: other interface languages fall back to these texts.
+Object.assign(ADMIN_UI_STRINGS.en, {
+  printerTab:'Printer', printerTitle:'Cloud printer (SUNMI NT311)',
+  printerHelp:'Prints each paid order on the kitchen printer within seconds of payment. Delivery orders print automatically by default. Any order can also be printed or re-printed from the Orders tab.',
+  printerAppId:'SUNMI App ID', printerAppKey:'SUNMI App key', printerSn:'Printer serial number (SN)',
+  printerAuto:'Print automatically', printerAutoDelivery:'Delivery orders only', printerAutoAll:'All paid orders', printerAutoOff:'Off (manual only)',
+  printerCopies:'Copies', printerPaper:'Paper width',
+  printerSave:'Save printer settings', printerSaving:'Saving…', printerSaved:'Saved.', printerSaveFailed:'Could not save the printer settings.', printerLoadFailed:'Could not load the printer settings.',
+  printerKeyEmpty:'Paste the App key from your SUNMI account', printerKeySaved:'Saved. Leave empty to keep it.', printerKeyFromEnv:'Set on the server. Leave empty to keep it.',
+  printerStatusUnset:'Not set up yet: enter the App ID, App key and serial number below, then save.',
+  printerStatusSet:'Set up. Use “Check connection” to see whether the printer is online.',
+  printerWebhookTitle:'Payment webhook',
+  printerWebhookHelp:'A paid order is printed when Moyasar reports payment_paid to the address below, or when the customer’s browser confirms the payment, whichever arrives first. An order is only ever printed once.',
+  printerWebhookUrl:'Moyasar webhook URL (POST)', printerCopy:'Copy', printerCopied:'Copied',
+  printerWebhookOk:'The webhook secret is set on the server.',
+  printerWebhookMissing:'MOYASAR_WEBHOOK_SECRET is not set on the server, so Moyasar’s webhook is refused. Orders still print when the customer’s browser confirms the payment, but set the secret so every payment is caught.',
+  printerTestTitle:'Test', printerCheck:'Check connection', printerTestPrint:'Print test bill', printerWorking:'Working…',
+  printerTestHelp:'“Check connection” asks SUNMI whether it accepts your credentials and whether the printer is online. The test bill is a made-up delivery order with a line in Arabic and Chinese, so you can see how this printer draws them.',
+  printerJobsTitle:'Recent print jobs', printerRefresh:'Refresh', printerJobsEmpty:'No print jobs yet.',
+  printerJobsMissing:'Print jobs are not being logged yet: run db/08_printer.sql once in the Supabase SQL Editor. Printing itself works without it.',
+  printerColTime:'Time', printerColOrder:'Order', printerColSource:'Source', printerColStatus:'Status', printerColDetail:'Detail',
+  printerSrcPayment:'Payment', printerSrcManual:'Manual', printerSrcTest:'Test',
+  printerJobSent:'Sent', printerJobFailed:'Failed', printerJobQueued:'Queued',
+  printerReprint:'Reprint', printerCheckJob:'Check', printerSentOk:'Sent to the printer.',
+  billButton:'Bill', cloudPrint:'Kitchen printer', cloudPrintSending:'Sending…', cloudPrintSent:'Sent to the printer.',
+});
 Object.keys(ZONE_EDITOR_STRINGS).forEach(code => Object.assign(ADMIN_UI_STRINGS[code], ZONE_EDITOR_STRINGS[code]));
 
 let token = localStorage.getItem(TOKEN_KEY) || '';
@@ -1637,6 +1729,7 @@ let autoRefreshTimer = null;
 let currentOrders = [];
 let dangerOrders = [];
 let ordersLoaded = false;
+let printerLast = null;   // last answer of GET /api/admin/printer, kept so the Printer tab can be redrawn in another language
 let loginStatusKey = '';
 const ADMIN_DATE_LOCALES = { en:'en-US', ar:'ar-SA', ur:'ur-PK', zh:'zh-CN' };
 
@@ -1684,6 +1777,7 @@ function applyAdminUiLanguage(language){
   zoneRefreshText();
   renderFilters();
   if(ordersLoaded) renderOrders(currentOrders);
+  if(printerLast && !document.getElementById('printerPanel').hidden) renderPrinter(printerLast);
   if(!document.getElementById('dangerZonePanel').hidden) renderDangerOrders(dangerOrders);
   if(!document.getElementById('categoriesPanel').hidden) renderCategories();
   if(!document.getElementById('menuPanel').hidden){
@@ -1888,6 +1982,8 @@ function renderOrders(orders){
         <div class="status-row">
           <select data-id="${order.id}">${statusOptions}</select>
           <button class="action-btn" type="button" data-print-order="${order.id}">🖨 ${adminText('printTicket')}</button>
+          <button class="action-btn" type="button" data-bill-order="${order.id}">🧾 ${adminText('billButton')}</button>
+          <button class="action-btn" type="button" data-cloud-print="${order.id}">☁ ${adminText('cloudPrint')}</button>
           <button class="action-btn danger" type="button" data-delete-order="${order.id}" ${order.status === 'cancelled' ? '' : 'hidden'}>${adminText('deleteOrder')}</button>
           <span class="save-note"></span>
         </div>
@@ -2084,6 +2180,7 @@ document.querySelectorAll('.admin-tab').forEach(tab => {
     if(tab.dataset.panel === 'customersPanel') loadCustomers();
     if(tab.dataset.panel === 'promoPanel') loadPromoCodes();
     if(tab.dataset.panel === 'hoursPanel') loadOpeningHours();
+    if(tab.dataset.panel === 'printerPanel') loadPrinter();
     if(tab.dataset.panel === 'dangerZonePanel') loadDangerOrders();
   });
 });
@@ -2113,6 +2210,8 @@ async function adminRequest(path, options = {}){
     if(path.startsWith('/music')) throw new Error(musicErrorText(message));
     if(path.startsWith('/poster')) throw new Error(posterErrorText(message));
     if(path.startsWith('/translate')) throw new Error(message || adminText('requestFailed', { status: response.status }));
+    // printer, bill and cloud-print calls: the server's own sentence says what is wrong (e.g. what SUNMI answered)
+    if(path.startsWith('/printer') || /^\/orders\/[^/]+\/(print|bill)$/.test(path)) throw new Error(message || adminText('requestFailed', { status: response.status }));
     let key = 'requestFailed';
     if(message.includes('That key is already in use')) key = 'categoryKeyInUse';
     else if(message.includes('This record is still in use')) key = 'recordInUse';
@@ -4963,6 +5062,184 @@ document.getElementById('hoursSaveBtn').addEventListener('click', async event =>
     setFormNote('hoursNote', adminText('hoursSaved'));
   }catch(error){
     setFormNote('hoursNote', error.message || adminText('hoursSaveFailed'), true);
+  }finally{
+    button.disabled = false;
+  }
+});
+
+/* ---------- SUNMI cloud printer (Printer tab, Bill and Kitchen printer buttons) ---------- */
+function printHtmlFrame(html){
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  setTimeout(() => {
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+    setTimeout(() => frame.remove(), 2000);
+  }, 150);
+}
+
+function renderPrinterJobs(jobs, tableMissing){
+  const note = document.getElementById('printerJobsNote');
+  note.textContent = tableMissing ? adminText('printerJobsMissing') : (jobs.length ? '' : adminText('printerJobsEmpty'));
+  note.classList.toggle('error', Boolean(tableMissing));
+  document.getElementById('printerJobsBody').innerHTML = jobs.map(job => {
+    const statusKey = job.status === 'sent' ? 'printerJobSent' : job.status === 'failed' ? 'printerJobFailed' : 'printerJobQueued';
+    const sourceKey = job.source === 'payment' ? 'printerSrcPayment' : job.source === 'test' ? 'printerSrcTest' : 'printerSrcManual';
+    const detail = job.status === 'failed' ? (job.error || '') : ((job.response && job.response.message) || '');
+    return `<tr>
+      <td>${escapeHtml(new Date(job.created_at).toLocaleString())}</td>
+      <td>${escapeHtml(job.order_number || '')}</td>
+      <td>${escapeHtml(adminText(sourceKey))}</td>
+      <td><span class="job-pill ${escapeHtml(job.status)}">${escapeHtml(adminText(statusKey))}</span></td>
+      <td>${escapeHtml(detail)}</td>
+      <td class="job-actions">
+        ${job.order_id ? `<button class="action-btn" type="button" data-job-reprint="${escapeHtml(job.order_id)}">${escapeHtml(adminText('printerReprint'))}</button>` : ''}
+        <button class="action-btn" type="button" data-job-check="${escapeHtml(job.id)}">${escapeHtml(adminText('printerCheckJob'))}</button>
+      </td></tr>`;
+  }).join('');
+}
+
+function renderPrinter(data){
+  printerLast = data;
+  const s = data.settings;
+  document.getElementById('printerAppId').value = s.appId || '';
+  const keyInput = document.getElementById('printerAppKey');
+  keyInput.value = '';
+  keyInput.placeholder = adminText(s.hasKey ? (s.keyFromEnv ? 'printerKeyFromEnv' : 'printerKeySaved') : 'printerKeyEmpty');
+  document.getElementById('printerSn').value = s.sn || '';
+  document.getElementById('printerAuto').value = s.autoPrint;
+  document.getElementById('printerCopies').value = s.copies;
+  document.getElementById('printerPaper').value = String(s.paperWidth);
+  const status = document.getElementById('printerStatus');
+  status.textContent = adminText(s.configured ? 'printerStatusSet' : 'printerStatusUnset');
+  status.className = `hours-now ${s.configured ? 'is-open' : 'is-closed'}`;
+  document.getElementById('printerWebhookUrl').value = `${location.origin}/api/orders/payment/webhook`;
+  const hook = document.getElementById('printerWebhookState');
+  hook.textContent = adminText(s.moyasarWebhookSecretSet ? 'printerWebhookOk' : 'printerWebhookMissing');
+  hook.className = `form-note ${s.moyasarWebhookSecretSet ? 'ok' : 'error'}`;
+  renderPrinterJobs(data.jobs || [], data.jobsTableMissing);
+}
+
+async function loadPrinter(){
+  try{
+    renderPrinter(await adminRequest('/printer'));
+  }catch(error){
+    setFormNote('printerNote', error.message || adminText('printerLoadFailed'), true);
+  }
+}
+
+async function refreshPrinterJobs(){
+  try{
+    const data = await adminRequest('/printer');
+    renderPrinterJobs(data.jobs || [], data.jobsTableMissing);
+  }catch(error){
+    setFormNote('printerResultNote', error.message || adminText('printerLoadFailed'), true);
+  }
+}
+
+document.getElementById('printerForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = document.getElementById('printerSaveBtn');
+  button.disabled = true;
+  setFormNote('printerNote', adminText('printerSaving'));
+  try{
+    const data = await adminRequest('/printer', {
+      method:'PUT',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        appId: document.getElementById('printerAppId').value,
+        appKey: document.getElementById('printerAppKey').value,
+        sn: document.getElementById('printerSn').value,
+        autoPrint: document.getElementById('printerAuto').value,
+        copies: Number(document.getElementById('printerCopies').value),
+        paperWidth: Number(document.getElementById('printerPaper').value),
+      }),
+    });
+    renderPrinter({ ...(printerLast || {}), settings: data.settings });
+    setFormNote('printerNote', adminText('printerSaved'));
+    document.getElementById('printerNote').classList.add('ok');
+  }catch(error){
+    setFormNote('printerNote', error.message || adminText('printerSaveFailed'), true);
+  }finally{
+    button.disabled = false;
+  }
+});
+
+document.getElementById('printerCopyBtn').addEventListener('click', async event => {
+  const input = document.getElementById('printerWebhookUrl');
+  try{ await navigator.clipboard.writeText(input.value); }
+  catch{ input.select(); document.execCommand('copy'); }
+  const button = event.currentTarget;
+  button.textContent = adminText('printerCopied');
+  setTimeout(() => { button.textContent = adminText('printerCopy'); }, 1500);
+});
+
+// Check connection / test print: shows what SUNMI said, and for a test print the bill that was sent.
+async function runPrinterAction(path, showBill){
+  const buttons = document.querySelectorAll('#printerTestBox .action-btn');
+  const preview = document.getElementById('printerPreview');
+  buttons.forEach(b => { b.disabled = true; });
+  preview.hidden = true;
+  setFormNote('printerResultNote', adminText('printerWorking'));
+  try{
+    const result = await adminRequest(path, { method:'POST' });
+    setFormNote('printerResultNote', result.message || adminText('printerSentOk'));
+    document.getElementById('printerResultNote').classList.add('ok');
+    if(showBill && result.text){ preview.textContent = result.text; preview.hidden = false; }
+  }catch(error){
+    setFormNote('printerResultNote', error.message, true);
+  }finally{
+    buttons.forEach(b => { b.disabled = false; });
+    refreshPrinterJobs();
+  }
+}
+document.getElementById('printerCheckBtn').addEventListener('click', () => runPrinterAction('/printer/check', false));
+document.getElementById('printerTestBtn').addEventListener('click', () => runPrinterAction('/printer/test', true));
+document.getElementById('printerJobsRefresh').addEventListener('click', refreshPrinterJobs);
+
+document.getElementById('printerJobsBody').addEventListener('click', async event => {
+  const reprint = event.target.closest('[data-job-reprint]');
+  const check = event.target.closest('[data-job-check]');
+  const button = reprint || check;
+  if(!button) return;
+  button.disabled = true;
+  setFormNote('printerResultNote', adminText('printerWorking'));
+  try{
+    const result = reprint
+      ? await adminRequest(`/orders/${encodeURIComponent(reprint.dataset.jobReprint)}/print`, { method:'POST' })
+      : await adminRequest(`/printer/jobs/${encodeURIComponent(check.dataset.jobCheck)}/status`, { method:'POST' });
+    setFormNote('printerResultNote', result.message || adminText('printerSentOk'));
+    document.getElementById('printerResultNote').classList.add('ok');
+  }catch(error){
+    setFormNote('printerResultNote', error.message, true);
+  }finally{
+    button.disabled = false;
+    refreshPrinterJobs();
+  }
+});
+
+// Order cards: "Bill" opens the printable bill, "Kitchen printer" sends it to the SUNMI printer.
+document.getElementById('ordersList').addEventListener('click', async event => {
+  const bill = event.target.closest('[data-bill-order]');
+  const cloud = event.target.closest('[data-cloud-print]');
+  const button = bill || cloud;
+  if(!button) return;
+  const note = button.closest('.status-row').querySelector('.save-note');
+  button.disabled = true;
+  try{
+    if(cloud){
+      note.textContent = adminText('cloudPrintSending');
+      await adminRequest(`/orders/${encodeURIComponent(cloud.dataset.cloudPrint)}/print`, { method:'POST' });
+      note.textContent = adminText('cloudPrintSent');
+    }else{
+      const data = await adminRequest(`/orders/${encodeURIComponent(bill.dataset.billOrder)}/bill`);
+      printHtmlFrame(data.html);
+    }
+  }catch(error){
+    note.textContent = error.message;
   }finally{
     button.disabled = false;
   }
