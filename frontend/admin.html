@@ -843,8 +843,8 @@
           <div class="pin-results" id="contactPinResults" hidden></div>
           <div class="pin-map" id="contactPinMap"></div>
           <div class="form-grid pin-coords" style="grid-template-columns:repeat(2,minmax(0,1fr));">
-            <label><span data-ui="cdLat">Latitude</span><input id="contactLat" inputmode="decimal" autocomplete="off" placeholder="24.713600"></label>
-            <label><span data-ui="cdLng">Longitude</span><input id="contactLng" inputmode="decimal" autocomplete="off" placeholder="46.675300"></label>
+            <label><span data-ui="cdLat">Latitude</span><input id="contactLat" inputmode="decimal" autocomplete="off" placeholder="21.517500"></label>
+            <label><span data-ui="cdLng">Longitude</span><input id="contactLng" inputmode="decimal" autocomplete="off" placeholder="39.159400"></label>
           </div>
           <div class="form-actions" style="margin-top:8px;"><button class="action-btn danger" id="contactPinClear" type="button" data-ui="cdPinClear">Remove pin</button><span class="form-note" id="contactPinNote" role="status"></span></div>
         </div>
@@ -1774,6 +1774,7 @@ function applyAdminUiLanguage(language){
   if(currentMusicData) renderMusic(currentMusicData);
   if(currentPosterData !== undefined) renderPoster(currentPosterData);
 
+  refreshAdminMapLayerControls();
   zoneRefreshText();
   renderFilters();
   if(ordersLoaded) renderOrders(currentOrders);
@@ -4276,8 +4277,16 @@ function updateWaHints(orderWa){
 }
 ['contactPhone', 'contactPhone2', 'contactOrderPhone'].forEach(id => document.getElementById(id).addEventListener('input', () => updateWaHints()));
 /* ---------- restaurant pin: exact location, start of the delivery route on the tracking page ---------- */
-const DEFAULT_MAP_VIEW = { lat: 24.7136, lng: 46.6753, zoom: 5 };   // Saudi Arabia, until a pin exists
+const DEFAULT_MAP_VIEW = { lat: 21.5175, lng: 39.1594, zoom: 14 };   // Jeddah delivery area, until a pin exists
 let pinMap = null, pinMarker = null, mapSettings = null, leafletLoading = null;
+let googleMutantLoading = null, googleMapsLoading = null, googleMapsAuthFailed = false;
+const adminMapLayers = [];
+const ADMIN_MAP_LAYER_LABELS = {
+  en:{ road:'Road', satellite:'Satellite' },
+  ar:{ road:'خريطة الطرق', satellite:'قمر صناعي' },
+  ur:{ road:'سڑک', satellite:'سیٹلائٹ' },
+  zh:{ road:'道路', satellite:'卫星' },
+};
 let pinSaved = false;   // true while the pin on screen is the one stored on the server
 
 function loadLeaflet(){
@@ -4300,13 +4309,91 @@ function loadLeaflet(){
 }
 async function loadMapSettings(){
   if(mapSettings) return mapSettings;
-  let config = {};
-  try{ config = await (await fetch(`${API_BASE}/api/config`, { cache: 'no-store' })).json(); }catch{}
+  const response = await fetch(`${API_BASE}/api/config`, { cache: 'no-store' });
+  if(!response.ok) throw new Error(`Could not load map configuration (${response.status})`);
+  const config = await response.json();
   mapSettings = {
-    tileUrl: config.mapTileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: config.mapAttribution !== undefined ? config.mapAttribution : '&copy; OpenStreetMap contributors',
+    googleMapApiKey: typeof config.googleMapApiKey === 'string' ? config.googleMapApiKey.trim() : '',
   };
   return mapSettings;
+}
+
+function loadGoogleMutant(){
+  if(window.L && L.gridLayer && L.gridLayer.googleMutant) return Promise.resolve();
+  if(!googleMutantLoading){
+    googleMutantLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = `${API_BASE}/vendor/google-mutant/Leaflet.GoogleMutant.js`;
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error('Could not load the Google Maps Leaflet adapter')); };
+      document.head.appendChild(script);
+    }).then(() => {
+      if(!window.L || !L.gridLayer || !L.gridLayer.googleMutant) throw new Error('Google Maps Leaflet adapter did not initialize');
+    }).catch(error => { googleMutantLoading = null; throw error; });
+  }
+  return googleMutantLoading;
+}
+
+function loadGoogleMapsApi(apiKey){
+  if(!apiKey) return Promise.reject(new Error('GOOGLE_MAP_API is not configured'));
+  if(window.google && window.google.maps && !googleMapsAuthFailed) return Promise.resolve();
+  if(!googleMapsLoading){
+    googleMapsLoading = new Promise((resolve, reject) => {
+      const callbackName = '__adminGoogleMapsReady';
+      const timeout = setTimeout(() => {
+        delete window[callbackName];
+        reject(new Error('Google Maps API load timed out'));
+      }, 20000);
+      window[callbackName] = () => {
+        clearTimeout(timeout);
+        delete window[callbackName];
+        resolve();
+      };
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(adminUiLanguage)}&region=SA&loading=async&callback=${callbackName}`;
+      script.onerror = () => {
+        clearTimeout(timeout);
+        delete window[callbackName];
+        script.remove();
+        reject(new Error('Could not load Google Maps API'));
+      };
+      document.head.appendChild(script);
+    }).then(() => {
+      if(googleMapsAuthFailed || !window.google || !window.google.maps) throw new Error('Google Maps API authorization failed');
+    }).catch(error => { googleMapsLoading = null; throw error; });
+  }
+  return googleMapsLoading;
+}
+
+window.gm_authFailure = () => {
+  googleMapsAuthFailed = true;
+  if(pinMap) setFormNote('contactPinNote', adminText('cdMapLoadFailed'), true);
+  if(zoneMap) setFormNote('zoneNote', adminText('zoneLoadFailed'), true);
+  console.error('Google Maps authorization failed; admin maps are unavailable.');
+};
+
+async function addAdminMapLayers(map, settings){
+  if(!settings.googleMapApiKey) throw new Error('GOOGLE_MAP_API is not configured');
+  await loadGoogleMutant();
+  await loadGoogleMapsApi(settings.googleMapApiKey);
+  if(googleMapsAuthFailed) throw new Error('Google Maps authorization failed');
+  const road = L.gridLayer.googleMutant({ type: 'roadmap' });
+  const satellite = L.gridLayer.googleMutant({ type: 'satellite' });
+  road.addTo(map);
+  adminMapLayers.push({ map, road, satellite, control: null });
+  refreshAdminMapLayerControls();
+}
+
+function refreshAdminMapLayerControls(){
+  const labels = ADMIN_MAP_LAYER_LABELS[adminUiLanguage] || ADMIN_MAP_LAYER_LABELS.en;
+  adminMapLayers.forEach(entry => {
+    if(entry.control) entry.control.remove();
+    entry.control = L.control.layers({
+      [labels.road]: entry.road,
+      [labels.satellite]: entry.satellite,
+    }, null, { collapsed: false, position: 'topright' }).addTo(entry.map);
+  });
 }
 
 // The two coordinate fields are the single source of truth: { lat, lng }, null (no pin) or 'invalid'.
@@ -4360,14 +4447,16 @@ async function initPinPicker(saved){
     const settings = await loadMapSettings();
     if(!pinMap){
       pinMap = L.map(document.getElementById('contactPinMap'), { center: [DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lng], zoom: DEFAULT_MAP_VIEW.zoom, worldCopyJump: true });
-      L.tileLayer(settings.tileUrl, { maxZoom: 19, attribution: settings.attribution, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(pinMap);
+      try{ await addAdminMapLayers(pinMap, settings); }
+      catch(error){ pinMap.remove(); pinMap = null; throw error; }
       pinMap.on('click', event => { const p = event.latlng.wrap(); setPin(p.lat, p.lng); });
     }
     pinMap.invalidateSize();
     removePinMarker();
     if(saved) setPin(saved.lat, saved.lng, { zoom: 17, saved: true });
     else{ pinMap.setView([DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lng], DEFAULT_MAP_VIEW.zoom); showPinStatus(); }
-  }catch{
+  }catch(error){
+    console.error('Could not load the Google Maps contact picker:', error);
     setFormNote('contactPinNote', adminText('cdMapLoadFailed'), true);
   }
 }
@@ -4638,12 +4727,14 @@ async function loadZoneEditor(){
     const settings = await loadMapSettings();
     if(!zoneMap){
       zoneMap = L.map(document.getElementById('deliveryZoneMap'), { center: [DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lng], zoom: DEFAULT_MAP_VIEW.zoom, worldCopyJump: true });
-      L.tileLayer(settings.tileUrl, { maxZoom: 19, attribution: settings.attribution, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(zoneMap);
+      try{ await addAdminMapLayers(zoneMap, settings); }
+      catch(error){ zoneMap.remove(); zoneMap = null; throw error; }
       zoneMap.on('click', zoneMapClick);
     }
     zoneMap.invalidateSize();
     zoneApply(await adminRequest('/delivery-zone'));
   }catch(error){
+    console.error('Could not load the Google Maps delivery-area editor:', error);
     setFormNote('zoneNote', (error && error.message && zoneMap) ? error.message : adminText('zoneLoadFailed'), true);
   }
 }

@@ -24,7 +24,8 @@
          notFound:'We could not find that order. Check the order number and phone number.', loadFail:'Could not load the order. Please try again.', loading:'Loading…',
          back:'Back to the menu', signedIn:'Your account orders', cancelledNote:'This order was canceled. Contact the restaurant if you have questions.',
          mapTitle:'Delivery route', mapRestaurant:'Restaurant', mapHome:'Delivery address', mapDistance:'Distance', mapDrive:'Drive time', mapMin:'about {n} min', mapKm:'km',
-         mapApprox:'The delivery point is placed from the address text, so it can be slightly off.', mapStraight:'The road route is not available right now, so a straight line is shown.' },
+         mapApprox:'The delivery point is placed from the address text, so it can be slightly off.', mapStraight:'The road route is not available right now, so a straight line is shown.',
+         mapRoad:'Road', mapSatellite:'Satellite', mapUnavailable:'Google Maps could not be loaded. Please check the connection and try again.' },
     ar:{ orderPlaced:'تم إرسال الطلب', orderNumber:'رقم طلبك', keepNumber:'احتفظ بهذا الرقم. يمكنك متابعة طلبك به في أي وقت.',
          trackOrder:'تتبّع طلبي', sendWhatsapp:'أرسل الطلب عبر واتساب', close:'إغلاق', track:'تتبّع',
          trackTitle:'تتبّع طلبك', orderNo:'رقم الطلب', orderNoPh:'RH-260928-0042', phone:'رقم الهاتف المستخدم في الطلب', phonePh:'+__ _________',
@@ -33,7 +34,8 @@
          notFound:'لم نجد هذا الطلب. تحقق من رقم الطلب ورقم الهاتف.', loadFail:'تعذّر تحميل الطلب. حاول مرة أخرى.', loading:'جارٍ التحميل…',
          back:'العودة إلى القائمة', signedIn:'طلبات حسابك', cancelledNote:'تم إلغاء هذا الطلب. تواصل مع المطعم إذا كانت لديك أسئلة.',
          mapTitle:'مسار التوصيل', mapRestaurant:'المطعم', mapHome:'عنوان التوصيل', mapDistance:'المسافة', mapDrive:'مدة القيادة', mapMin:'حوالي {n} دقيقة', mapKm:'كم',
-         mapApprox:'يُحدَّد موقع التوصيل من نص العنوان، لذلك قد يختلف قليلًا عن الموقع الفعلي.', mapStraight:'مسار الطريق غير متاح الآن، لذلك يظهر خط مستقيم.' },
+         mapApprox:'يُحدَّد موقع التوصيل من نص العنوان، لذلك قد يختلف قليلًا عن الموقع الفعلي.', mapStraight:'مسار الطريق غير متاح الآن، لذلك يظهر خط مستقيم.',
+         mapRoad:'خريطة الطرق', mapSatellite:'قمر صناعي', mapUnavailable:'تعذر تحميل خرائط Google. تحقق من الاتصال وحاول مرة أخرى.' },
     ur:{ orderPlaced:'آرڈر بھیج دیا گیا', orderNumber:'آپ کا آرڈر نمبر', keepNumber:'یہ نمبر محفوظ رکھیں۔ اس سے آپ کسی بھی وقت اپنا آرڈر دیکھ سکتے ہیں۔',
          trackOrder:'میرا آرڈر ٹریک کریں', sendWhatsapp:'آرڈر واٹس ایپ پر بھیجیں', close:'بند کریں', track:'ٹریک',
          trackTitle:'اپنا آرڈر ٹریک کریں', orderNo:'آرڈر نمبر', orderNoPh:'RH-260928-0042', phone:'آرڈر میں استعمال ہونے والا فون نمبر', phonePh:'+__ _________',
@@ -42,7 +44,8 @@
          notFound:'یہ آرڈر نہیں ملا۔ آرڈر نمبر اور فون نمبر چیک کریں۔', loadFail:'آرڈر لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔', loading:'لوڈ ہو رہا ہے…',
          back:'مینو پر واپس', signedIn:'آپ کے اکاؤنٹ کے آرڈرز', cancelledNote:'یہ آرڈر منسوخ کر دیا گیا۔ سوال ہو تو ریستوران سے رابطہ کریں۔',
          mapTitle:'ڈیلیوری کا راستہ', mapRestaurant:'ریستوران', mapHome:'ڈیلیوری کا پتہ', mapDistance:'فاصلہ', mapDrive:'ڈرائیو کا وقت', mapMin:'تقریباً {n} منٹ', mapKm:'کلومیٹر',
-         mapApprox:'ڈیلیوری کا مقام پتے کی تحریر سے طے کیا گیا ہے، اس لیے اصل جگہ سے تھوڑا مختلف ہو سکتا ہے۔', mapStraight:'سڑک کا راستہ ابھی دستیاب نہیں، اس لیے سیدھی لکیر دکھائی گئی ہے۔' },
+         mapApprox:'ڈیلیوری کا مقام پتے کی تحریر سے طے کیا گیا ہے، اس لیے اصل جگہ سے تھوڑا مختلف ہو سکتا ہے۔', mapStraight:'سڑک کا راستہ ابھی دستیاب نہیں، اس لیے سیدھی لکیر دکھائی گئی ہے۔',
+         mapRoad:'سڑک', mapSatellite:'سیٹلائٹ', mapUnavailable:'Google Maps لوڈ نہیں ہو سکا۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔' },
     zh:{ orderPlaced:'订单已提交', orderNumber:'您的订单号', keepNumber:'请保存此订单号，您可以随时用它查看订单进度。',
          trackOrder:'查看订单进度', sendWhatsapp:'通过 WhatsApp 发送订单', close:'关闭', track:'查看',
          trackTitle:'查看订单进度', orderNo:'订单号', orderNoPh:'RH-260928-0042', phone:'下单时使用的手机号码', phonePh:'+__ _________',
@@ -51,7 +54,8 @@
          notFound:'找不到该订单。请检查订单号和手机号码。', loadFail:'无法加载订单，请重试。', loading:'加载中…',
          back:'返回菜单', signedIn:'您账户的订单', cancelledNote:'此订单已取消。如有疑问请联系餐厅。',
          mapTitle:'配送路线', mapRestaurant:'餐厅', mapHome:'配送地址', mapDistance:'距离', mapDrive:'行车时间', mapMin:'约 {n} 分钟', mapKm:'公里',
-         mapApprox:'配送位置是根据地址文字定位的，可能与实际位置略有偏差。', mapStraight:'暂时无法获取道路路线，因此显示直线。' }
+         mapApprox:'配送位置是根据地址文字定位的，可能与实际位置略有偏差。', mapStraight:'暂时无法获取道路路线，因此显示直线。',
+         mapRoad:'道路', mapSatellite:'卫星', mapUnavailable:'无法加载 Google 地图。请检查网络连接后重试。' }
   };
 
   var FLOW = {

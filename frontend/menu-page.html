@@ -1756,9 +1756,6 @@ let MOYASAR_ENABLED = false;
 let MOYASAR_PUBLISHABLE_KEY = '';
 let CART_BOXES = null;          // texts + outline colour of the two big cart boxes (Admin -> Cart boxes); null = built-in texts
 let DELIVERY_ZONE = { enforced:false, center:null, geometry:null };   // overwritten by loadConfig(): where home delivery is allowed
-let MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-let MAP_ATTRIBUTION = '&copy; OpenStreetMap contributors';
-let GEOAPIFY_KEY = '';          // overwritten by loadConfig(); empty = the English map uses OpenFreeMap
 let GOOGLE_MAP_API_KEY = '';
 const PENDING_PAYMENT_KEY = 'redhouse_pending_payment';
 
@@ -1786,9 +1783,6 @@ async function loadConfig(){
       };
     }
     if(cfg.cartBoxes && typeof cfg.cartBoxes === 'object') CART_BOXES = cfg.cartBoxes;
-    MAP_TILE_URL = cfg.mapTileUrl || MAP_TILE_URL;
-    if(cfg.mapAttribution !== undefined) MAP_ATTRIBUTION = cfg.mapAttribution;
-    GEOAPIFY_KEY = typeof cfg.geoapifyKey === 'string' ? cfg.geoapifyKey.trim() : '';
     GOOGLE_MAP_API_KEY = typeof cfg.googleMapApiKey === 'string' ? cfg.googleMapApiKey.trim() : '';
     PROMO_ENABLED = cfg.promoEnabled === true;
     if(cfg.openStatus && typeof cfg.openStatus === 'object') OPEN_STATUS = { ...OPEN_STATUS, ...cfg.openStatus };
@@ -2658,23 +2652,24 @@ function loadLeaflet(){
   return locLeafletPromise;
 }
 
-/* Base layers: Google Maps when configured, with the existing street tiles and Esri imagery as backups. */
-const SAT_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const SAT_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
-const mapLayerControls = [];   // { map, street, sat, google, control } so the labels can follow the language
-function addBaseLayers(map){
-  const opts = { maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin' };
-  const street = L.tileLayer(MAP_TILE_URL, { ...opts, attribution:MAP_ATTRIBUTION }).addTo(map);
-  const sat = L.tileLayer(SAT_TILE_URL, { ...opts, attribution:SAT_ATTRIBUTION });
-  const entry = { map, street, sat, google:null, control:null };
+/* Google Maps is the only basemap provider: road and satellite views share the same API key. */
+const MAP_LAYER_LABELS = {
+  en:{ road:'Road', satellite:'Satellite' },
+  ar:{ road:'خريطة الطرق', satellite:'قمر صناعي' },
+  ur:{ road:'سڑک', satellite:'سیٹلائٹ' },
+  zh:{ road:'道路', satellite:'卫星' },
+};
+const mapLayerControls = [];
+async function addBaseLayers(map){
+  if(!GOOGLE_MAP_API_KEY) throw new Error('GOOGLE_MAP_API is not configured');
+  await loadGoogleMutant();
+  await loadGoogleMapsApi();
+  if(googleMapsAuthFailed) throw new Error('Google Maps authorization failed');
+  const road = L.gridLayer.googleMutant({ type:'roadmap' });
+  const satellite = L.gridLayer.googleMutant({ type:'satellite' });
+  road.addTo(map);
+  const entry = { map, road, satellite, control:null };
   mapLayerControls.push(entry);
-  if(GOOGLE_MAP_API_KEY){
-    entry.google = L.layerGroup();
-    entry.google.on('add', ()=>loadGoogleLayer(entry));
-    entry.google.on('remove', ()=>{ entry.google.clearLayers(); entry.googleLayer = null; });
-    map.removeLayer(street);
-    entry.google.addTo(map);
-  }
   labelMapLayers(entry);
 }
 let googleMutantPromise = null, googleMapsPromise = null, googleMapsAuthFailed = false;
@@ -2712,111 +2707,18 @@ function loadGoogleMapsApi(){
   }
   return googleMapsPromise;
 }
-function fallbackFromGoogle(entry){
-  if(entry.google && entry.map.hasLayer(entry.google)){
-    entry.map.removeLayer(entry.google);
-    entry.map.addLayer(entry.street);
-  }
-}
 window.gm_authFailure = ()=>{
   googleMapsAuthFailed = true;
-  console.error('Google Maps authorization failed; switching to the backup map.');
-  mapLayerControls.forEach(fallbackFromGoogle);
+  console.error('Google Maps authorization failed; map unavailable.');
+  if(locMap){ locNotice = 'mapFailed'; renderLocation(); }
+  if(pickupMap){ pickupLeafletFailed = true; renderPickupBlock(); }
 };
-async function loadGoogleLayer(entry){
-  try{
-    await loadGoogleMutant();
-    await loadGoogleMapsApi();
-    if(!entry.map.hasLayer(entry.google)) return;
-    if(googleMapsAuthFailed) throw new Error('Google Maps authorization failed');
-    const layer = L.gridLayer.googleMutant({ type:'roadmap' });
-    entry.google.addLayer(layer);
-    entry.googleLayer = layer;
-  }catch(err){
-    console.error('Could not load Google Maps; using the backup map:', err);
-    fallbackFromGoogle(entry);
-  }
-}
-/* Optional "Map (English)" layer (English menu only): OpenFreeMap vector tiles with English street names where OpenStreetMap has them.
-   Loaded only when a customer picks it; if anything fails, the normal map comes straight back. */
-const EN_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-const EN_ATTRIBUTION = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-let maplibrePromise = null;
-function loadMapLibre(){
-  if(window.maplibregl && window.MaplibreGLLeaflet) return Promise.resolve();
-  if(!maplibrePromise){
-    const script = src => new Promise((resolve, reject)=>{
-      const el = document.createElement('script'); el.src = src; el.onload = resolve; el.onerror = ()=>{ el.remove(); reject(new Error('Could not load ' + src)); };
-      document.head.appendChild(el);
-    });
-    if(!document.getElementById('maplibreCss')){
-      const css = document.createElement('link'); css.id = 'maplibreCss'; css.rel = 'stylesheet'; css.href = `${API_BASE}/vendor/maplibre/maplibre-gl.css`; document.head.appendChild(css);
-    }
-    maplibrePromise = script(`${API_BASE}/vendor/maplibre/maplibre-gl.js`)
-      .then(()=>script(`${API_BASE}/vendor/maplibre-leaflet/leaflet-maplibre-gl.js`))
-      .catch(err=>{ maplibrePromise = null; throw err; });
-  }
-  return maplibrePromise;
-}
-// Vector tiles expose English labels as either `name_en`/`name:en` or similar variants.
-// Prefer English first, then the Latin-script fallback, then the local name.
-function englishLabelStyle(style){
-  const text = ['coalesce',
-    ['get', 'name_en'],
-    ['get', 'name:en'],
-    ['get', 'name_latin'],
-    ['get', 'name:latin'],
-    ['get', 'name']
-  ];
-  (style.layers || []).forEach(layer=>{
-    if(layer.type === 'symbol' && layer.layout && 'text-field' in layer.layout) layer.layout['text-field'] = text;
-  });
-  return style;
-}
-/* Geoapify (osm-bright style, same OpenMapTiles label fields) is used when the server has a GEOAPIFY_API_KEY.
-   If it can not be reached the OpenFreeMap English map is used, and if that fails too the normal map comes back. */
-const GEOAPIFY_STYLE_URL = 'https://maps.geoapify.com/v1/styles/osm-bright/style.json';
-const GEOAPIFY_ATTRIBUTION = '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Powered by Geoapify</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
-async function fetchEnglishStyle(){
-  if(GEOAPIFY_KEY){
-    try{
-      const res = await fetch(`${GEOAPIFY_STYLE_URL}?apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`);
-      if(!res.ok) throw new Error('Geoapify style request failed: ' + res.status);
-      return { style:englishLabelStyle(await res.json()), attribution:GEOAPIFY_ATTRIBUTION };
-    }catch(err){
-      console.error('Geoapify map not available, using OpenFreeMap instead:', err);
-    }
-  }
-  const res = await fetch(EN_STYLE_URL);
-  if(!res.ok) throw new Error('Style request failed: ' + res.status);
-  return { style:englishLabelStyle(await res.json()), attribution:EN_ATTRIBUTION };
-}
-async function loadEnglishLayer(entry){
-  try{
-    await loadMapLibre();
-    const { style, attribution } = await fetchEnglishStyle();
-    if(!entry.map.hasLayer(entry.en)) return;   // the customer already switched to another layer
-    const gl = window.MaplibreGLLeaflet.maplibreGL({ style, attributionControl:{ customAttribution:attribution } });
-    entry.en.addLayer(gl);
-    entry.enGl = gl;
-  }catch(err){
-    console.error('Could not load the English map:', err);
-    entry.map.removeLayer(entry.en);
-    entry.map.addLayer(entry.street);
-  }
-}
 function labelMapLayers(entry){
   if(entry.control) entry.control.remove();
-  const english = lang === 'en';
-  if(!english && entry.en && entry.map.hasLayer(entry.en)){ entry.map.removeLayer(entry.en); entry.map.addLayer(entry.street); }   // the English map is for the English menu only
-  if(english && !entry.en){
-    entry.en = L.layerGroup();
-    entry.en.on('add', ()=>loadEnglishLayer(entry));
-    entry.en.on('remove', ()=>{ entry.en.clearLayers(); entry.enGl = null; });
-  }
   const bases = {};
-  if(entry.google) bases[STR[lang].mapLayerGoogle] = entry.google;
-  bases[STR[lang].mapLayerSat] = entry.sat;
+  const labels = MAP_LAYER_LABELS[lang] || MAP_LAYER_LABELS.en;
+  bases[labels.road] = entry.road;
+  bases[labels.satellite] = entry.satellite;
   entry.control = L.control.layers(bases, null, { collapsed:false, position:'topright' }).addTo(entry.map);
 }
 function relabelMapLayers(){ if(window.L && window.L.control) mapLayerControls.forEach(labelMapLayers); }
@@ -2834,7 +2736,8 @@ async function ensureLocMap(){
   if(locMap){ setTimeout(()=>locMap.invalidateSize(), 120); return locMap; }
   const c = DELIVERY_ZONE.center || { lat:21.524, lng:39.171 };
   locMap = L.map('locMap', { center:[c.lat, c.lng], zoom:15, scrollWheelZoom:false });
-  addBaseLayers(locMap);
+  try{ await addBaseLayers(locMap); }
+  catch(error){ locMap.remove(); locMap = null; throw error; }
   addBistroMarker(locMap);
   if(DELIVERY_ZONE.geometry){
     const zoneLayer = L.geoJSON(DELIVERY_ZONE.geometry, { style:{ color:'#1e73ff', weight:2, fillOpacity:.08 }, interactive:false }).addTo(locMap);
@@ -2914,11 +2817,12 @@ function renderPickupBlock(){
   document.getElementById('pickupMap').hidden = !hasPin || pickupLeafletFailed;
   document.getElementById('pickupMapNote').textContent = pickupLeafletFailed ? STR[lang].pickupMapFailed : (CONTACT.address || cartBoxText('pickup', 'line3'));
   if(!hasPin) return;
-  loadLeaflet().then(()=>{
+  loadLeaflet().then(async()=>{
     if(orderType !== 'pickup') return;
     if(!pickupMap){
       pickupMap = L.map('pickupMap', { center:[CONTACT.lat, CONTACT.lng], zoom:16, scrollWheelZoom:false });
-      addBaseLayers(pickupMap);
+      try{ await addBaseLayers(pickupMap); }
+      catch(error){ pickupMap.remove(); pickupMap = null; throw error; }
       addBistroMarker(pickupMap);
     }
     pickupMap.setView([CONTACT.lat, CONTACT.lng], 16);

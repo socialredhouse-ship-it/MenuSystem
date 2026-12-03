@@ -164,13 +164,18 @@
   $('inPhone').placeholder = T('phonePh');
   $('lookupBtn').textContent = T('find');
 
-  var cfgReady = fetch('/api/config').then(function(r){ return r.json(); }).then(function(c){ if(c && c.currency) currency = c.currency; return c || {}; }).catch(function(){ return {}; });
+  var cfgReady = fetch('/api/config').then(function(r){
+    if(!r.ok) throw new Error('Could not load map configuration (' + r.status + ')');
+    return r.json();
+  }).then(function(c){ if(c && c.currency) currency = c.currency; return c || {}; })
+    .catch(function(error){ console.error('Could not load map configuration:', error); return {}; });
 
   /* ---- delivery route map ----
      Draws the road route from the restaurant pin (Admin -> Contact) to the delivery address. It is a fixed picture of
      the route, not live driver tracking. Only for delivery orders, and only when the page was opened with the order's
      own link or a signed-in account: the server never sends the delivery position for a phone-number lookup. */
-  var leafletLoading = null, mapState = { n:'', map:null, done:false, busy:false };
+  var leafletLoading = null, googleMutantLoading = null, googleMapsLoading = null, googleMapsAuthFailed = false;
+  var mapState = { n:'', map:null, done:false, busy:false };
   function loadLeaflet(){
     if(window.L) return Promise.resolve();
     if(!leafletLoading){
@@ -196,16 +201,77 @@
   function pinIcon(color, glyph){
     return L.divIcon({ className:'pin', html:'<span style="background:' + color + '"><b>' + glyph + '</b></span>', iconSize:[30,30], iconAnchor:[15,36], tooltipAnchor:[0,-34] });
   }
-  function drawMap(d, cfg){
+  function loadGoogleMutant(){
+    if(window.L && L.gridLayer && L.gridLayer.googleMutant) return Promise.resolve();
+    if(!googleMutantLoading){
+      googleMutantLoading = new Promise(function(resolve, reject){
+        var s = document.createElement('script'); s.src = '/vendor/google-mutant/Leaflet.GoogleMutant.js';
+        s.onload = resolve; s.onerror = function(){ s.remove(); reject(new Error('Google Maps Leaflet adapter did not load')); };
+        document.head.appendChild(s);
+      }).then(function(){
+        if(!window.L || !L.gridLayer || !L.gridLayer.googleMutant) throw new Error('Google Maps Leaflet adapter did not initialize');
+      }).catch(function(error){ googleMutantLoading = null; throw error; });
+    }
+    return googleMutantLoading;
+  }
+  function loadGoogleMapsApi(apiKey){
+    if(!apiKey) return Promise.reject(new Error('GOOGLE_MAP_API is not configured'));
+    if(window.google && window.google.maps && !googleMapsAuthFailed) return Promise.resolve();
+    if(!googleMapsLoading){
+      googleMapsLoading = new Promise(function(resolve, reject){
+        var callbackName = '__trackGoogleMapsReady';
+        var timeout = setTimeout(function(){
+          delete window[callbackName];
+          reject(new Error('Google Maps API load timed out'));
+        }, 20000);
+        window[callbackName] = function(){
+          clearTimeout(timeout);
+          delete window[callbackName];
+          resolve();
+        };
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey)
+          + '&language=' + encodeURIComponent(lang) + '&region=SA&loading=async&callback=' + callbackName;
+        s.onerror = function(){
+          clearTimeout(timeout);
+          delete window[callbackName];
+          s.remove();
+          reject(new Error('Google Maps API did not load'));
+        };
+        document.head.appendChild(s);
+      }).then(function(){
+        if(googleMapsAuthFailed || !window.google || !window.google.maps) throw new Error('Google Maps authorization failed');
+      }).catch(function(error){ googleMapsLoading = null; throw error; });
+    }
+    return googleMapsLoading;
+  }
+  window.gm_authFailure = function(){
+    googleMapsAuthFailed = true;
+    console.error('Google Maps authorization failed; tracking map unavailable.');
+    if(mapState.map){
+      mapState.map.remove();
+      mapState.map = null;
+      mapState.done = true;
+      $('dMap').hidden = true;
+      $('dMapWrap').hidden = false;
+      $('dMapNote').textContent = T('mapUnavailable');
+    }
+  };
+  async function drawMap(d, cfg){
+    if(!cfg.googleMapApiKey) throw new Error('GOOGLE_MAP_API is not configured');
+    await loadGoogleMutant();
+    await loadGoogleMapsApi(cfg.googleMapApiKey);
+    if(googleMapsAuthFailed) throw new Error('Google Maps authorization failed');
     $('dMapWrap').hidden = false;
+    $('dMap').hidden = false;
     $('dMapTitle').textContent = T('mapTitle');
     $('dMap').setAttribute('aria-label', T('mapTitle'));
     var map = L.map($('dMap'), { scrollWheelZoom:false, worldCopyJump:true });
-    L.tileLayer(cfg.mapTileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      referrerPolicy: 'strict-origin-when-cross-origin',
-      attribution: cfg.mapAttribution !== undefined ? cfg.mapAttribution : '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    var road = L.gridLayer.googleMutant({ type:'roadmap' });
+    var satellite = L.gridLayer.googleMutant({ type:'satellite' });
+    road.addTo(map);
+    L.control.layers({ [T('mapRoad')]:road, [T('mapSatellite')]:satellite }, null, { collapsed:false, position:'topright' }).addTo(map);
 
     var from = [d.restaurant.lat, d.restaurant.lng], to = [d.destination.lat, d.destination.lng];
     var hasRoute = !!(d.route && d.route.points && d.route.points.length > 1);
@@ -237,8 +303,20 @@
       if(mapState !== st) return;                                  // the customer moved to another order meanwhile
       var d = r[0];
       if(!d || !d.restaurant || !d.destination) return;            // nothing to draw (yet): asked again on the next refresh
-      st.map = drawMap(d, r[2]); st.done = true;
-    }).catch(function(){ /* leaflet or network failed: asked again on the next refresh */ })
+      return drawMap(d, r[2]).then(function(map){
+        if(mapState !== st){ map.remove(); return; }
+        st.map = map; st.done = true;
+      });
+    }).catch(function(error){
+      console.error('Could not load the Google tracking map:', error);
+      if(mapState === st){
+        $('dMapWrap').hidden = false;
+        $('dMap').hidden = true;
+        $('dMapTitle').textContent = T('mapTitle');
+        $('dMapNote').textContent = T('mapUnavailable');
+        st.done = true;
+      }
+    })
       .then(function(){ st.busy = false; });
   }
 
