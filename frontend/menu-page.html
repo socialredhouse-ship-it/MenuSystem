@@ -474,9 +474,9 @@
 
   /* "we deliver within the marked area" note under the pick-up / delivery toggle in the cart */
 
-  /* delivery location (pin + search) in the checkout */
+  /* delivery location (pin) in the checkout */
   #pickupBlock[hidden]{display:none;}
-  #locBlock[hidden], .loc-btn[hidden], .loc-btn.wide[hidden], .loc-results[hidden], .loc-hint[hidden]{display:none;}
+  #locBlock[hidden], .loc-btn[hidden], .loc-btn.wide[hidden], .loc-hint[hidden]{display:none;}
   .loc-banner{border:1px solid var(--gold); background:rgba(227,178,60,.08); color:var(--text); border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:calc(13px + var(--lang-add,0px)); line-height:1.5;}
   .loc-banner.is-ok{border-color:#3fa56b; background:rgba(63,165,107,.14);}
   .loc-banner.is-bad{border-color:#d9534f; background:rgba(217,83,79,.14);}
@@ -484,15 +484,7 @@
   .loc-btn:disabled{opacity:.6; cursor:default;}
   .loc-btn.wide{display:block; width:100%; margin-bottom:10px;}
   .loc-pickup{background:var(--gold); color:#1a1408;}
-  .loc-row{display:flex; gap:8px; margin-bottom:10px;}
-  .loc-row .field-input{flex:1; min-width:0;}
   .loc-hint{margin:-2px 0 10px; color:var(--muted); font-size:calc(12px + var(--lang-add,0px)); line-height:1.45;}
-  .loc-results{list-style:none; margin:-2px 0 10px; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--surface);}
-  .loc-results li + li{border-top:1px solid var(--line);}
-  .loc-results button{display:block; width:100%; text-align:start; background:none; border:none; color:var(--text); font:inherit; font-size:calc(13px + var(--lang-add,0px)); line-height:1.4; padding:10px 12px; cursor:pointer;}
-  .loc-results .tag{display:block; margin-top:2px; font-size:calc(11px + var(--lang-add,0px)); font-weight:700;}
-  .loc-results .tag.in{color:#3fa56b;}
-  .loc-results .tag.out{color:#e0716d;}
   /* checkout in two steps: 1 = your order + name + mobile, 2 = a big map page */
   #checkoutDetails[data-step="1"] #coStep2, #checkoutDetails[data-step="2"] #coStep1{display:none;}
   .co-items{margin:0 0 6px;}
@@ -934,16 +926,10 @@
           <div class="loc-banner" id="locBanner" role="status" aria-live="polite"></div>
           <div class="loc-map" id="locMap" dir="ltr"></div>
           <button type="button" class="loc-btn wide" id="locGpsBtn"></button>
-          <div class="loc-row">
-            <input class="field-input" id="locSearchInput" type="search" autocomplete="off" maxlength="120" enterkeyhint="search">
-            <button type="button" class="loc-btn" id="locSearchBtn"></button>
-          </div>
-          <p class="loc-hint" id="locSearchMsg" role="status" aria-live="polite" hidden></p>
-          <ul class="loc-results" id="locResults" hidden></ul>
           <button type="button" class="loc-btn wide loc-pickup" id="locPickupBtn" hidden></button>
         </div>
         <p class="field-label" id="addressLabel"></p>
-        <textarea class="field-textarea" id="checkoutAddress"></textarea>
+        <textarea class="field-textarea" id="checkoutAddress" maxlength="200"></textarea>
       </div>
 
       <div class="cart-summary" style="border:none; padding:18px 0 0;">
@@ -995,24 +981,21 @@ const STR = {
        checkoutTitle:'Checkout', promoLabel:'Promo code', promoPlaceholder:'Enter code', promoApply:'Apply', promoRemove:'Remove', promoApplied:'Code {c} applied', promoDiscount:'Discount', promoInvalid:'This code is not valid.', promoInactive:'This code is not active.', promoExpired:'This code has expired.', promoMin:'This code needs an order of at least {m}.', promoUsedUp:'This code has been fully used.', promoRemoved:'The promo code can no longer be used for this order.', promoFailed:'Could not check the code. Please try again.', optinText:'Send me menu updates & offers on WhatsApp', closedNow:'We are closed right now.', opensToday:'We open today at {t}.', opensTomorrow:'We open tomorrow at {t}.', opensOn:'We open on {d} at {t}.', orderingPaused:'Ordering is paused for now. Please check back soon.', mapLayerEn:'Map (English)', mapLayerGoogle:'Google Maps', removeMeal:'Remove this meal', mapLayerMap:'Map', mapLayerSat:'Satellite', bistroLabel:'Our bistro', coStep1Title:'Your order', coStep2Title:'Your location', coStep2PickupTitle:'Our branch location', coNext:'Next', coTotal:'Total:', pickupMapLabel:'Our branch on the map', pickupMapFailed:'The map could not be loaded.',
        fullName:'Full name:', fullNamePh:'Enter your name...', mobileNumber:'Mobile number (WhatsApp/call):',
        deliveryAddress:'Delivery address:', deliveryAddressPh:'Neighborhood, street, building/villa, apartment...',
+       deliveryNote:'Address details (optional):', deliveryNotePh:'Building / villa, apartment, floor, landmark...',
        paymentMethod:'Payment method:', paymentProvider:'Secure card payment by Moyasar',
        payBtn:'Continue to secure payment', processingPayment:'Preparing secure payment…', paymentDone:'Payment confirmed.',
        paymentCancel:'Back to order details', paymentNotConfigured:'Online payments are not available. Please contact the restaurant.',
        configLoadFailed:'Could not load checkout settings. Please refresh the page and try again.',
       paymentFailed:'Payment was not completed. Please try again.', paymentPending:'Payment is still processing. Refresh this page in a moment to check again.', orderFailed:'Something went wrong. Please try again.', detailsRequired:'Please fill in all required details.', fieldRequired:'This field is required.',
-       locLabel:'Delivery location:', locGps:'Use my current location', locSearchPh:'Search for your street or area...', locSearchBtn:'Search',
+       locLabel:'Delivery location:', locGps:'Use my current location for delivery',
        locTap:'Tap the map to drop the pin on your delivery spot, then drag it to fine-tune.',
-       locDenied:'Location access is disabled. Please search for your address, or tap the map to drop the pin on your delivery spot.',
-       locUnavailable:'We could not detect your location. Please search for your address, or tap the map to drop the pin.',
+       locDenied:'Location access is disabled. Please tap the map to drop the pin on your delivery spot.',
+       locUnavailable:'We could not detect your location. Please tap the map to drop the pin on your delivery spot.',
        locLocating:'Finding your location…', locInside:'Delivery location confirmed: inside our delivery area.',
        locOutside:'This location is outside our delivery area. Move the pin, or switch to pick-up from the branch.',
        locZoneDown:'Home delivery is temporarily unavailable. Please choose pick-up from the branch.',
        locNeedPin:'Please set your delivery location on the map first.', locSwitchPickup:'Switch to pick-up from the branch',
-       locNoResults:'No matching places found. Try a nearby street or district, or tap the map.',
-       locSearchFailed:'Address search is not available right now. Tap the map to place the pin instead.',
-       locSearchShort:'Type at least 3 letters to search.', locSearching:'Searching…',
        locMapFailed:'The map could not load. Please check your connection, or choose pick-up from the branch.',
-       locInsideTag:'In delivery area', locOutsideTag:'Outside delivery area',
        includesTitle:'This meal automatically includes:', includesText:'Seaweed Soup, Fried Egg Rice, Noodles, Salad & Water',
        descTemplate:'Chef-prepared {name}, served with steamed rice, salad, soup and bottled water.' },
     ar:{ loading:'جارٍ التحميل', explore:'تصفح القائمة', allCategories:'كل الأصناف',
@@ -1034,24 +1017,21 @@ const STR = {
        checkoutTitle:'إتمام الطلب', promoLabel:'رمز الخصم', promoPlaceholder:'أدخل الرمز', promoApply:'تطبيق', promoRemove:'إزالة', promoApplied:'تم تطبيق الرمز {c}', promoDiscount:'الخصم', promoInvalid:'هذا الرمز غير صالح.', promoInactive:'هذا الرمز غير مفعّل.', promoExpired:'انتهت صلاحية هذا الرمز.', promoMin:'يتطلب هذا الرمز طلباً لا يقل عن {m}.', promoUsedUp:'تم استخدام هذا الرمز بالكامل.', promoRemoved:'لم يعد بالإمكان استخدام رمز الخصم لهذا الطلب.', promoFailed:'تعذر التحقق من الرمز. حاول مرة أخرى.', optinText:'أرسلوا لي تحديثات القائمة والعروض عبر واتساب', closedNow:'نحن مغلقون الآن.', opensToday:'نفتح اليوم الساعة {t}.', opensTomorrow:'نفتح غداً الساعة {t}.', opensOn:'نفتح يوم {d} الساعة {t}.', orderingPaused:'استقبال الطلبات متوقف مؤقتاً. يرجى المحاولة لاحقاً.', mapLayerEn:'Map (English)', mapLayerGoogle:'خرائط Google', removeMeal:'حذف هذه الوجبة', mapLayerMap:'خريطة', mapLayerSat:'قمر صناعي', bistroLabel:'مطعمنا', coStep1Title:'طلبك', coStep2Title:'موقعك', coStep2PickupTitle:'موقع فرعنا', coNext:'التالي', coTotal:'الإجمالي:', pickupMapLabel:'موقع فرعنا على الخريطة', pickupMapFailed:'تعذر تحميل الخريطة.',
        fullName:'الاسم الكامل:', fullNamePh:'أدخل اسمك...', mobileNumber:'رقم الجوال (واتساب/اتصال):',
        deliveryAddress:'عنوان التوصيل:', deliveryAddressPh:'الحي، الشارع، رقم المبنى/الفيلا، الشقة...',
+       deliveryNote:'تفاصيل العنوان (اختياري):', deliveryNotePh:'المبنى/الفيلا، الشقة، الطابق، معلم قريب...',
        paymentMethod:'طريقة الدفع:', paymentProvider:'دفع آمن بالبطاقة عبر Moyasar',
        payBtn:'المتابعة إلى الدفع الآمن', processingPayment:'جارٍ تجهيز الدفع الآمن…', paymentDone:'تم تأكيد الدفع.',
        paymentCancel:'العودة إلى تفاصيل الطلب', paymentNotConfigured:'الدفع الإلكتروني غير متاح. يرجى التواصل مع المطعم.',
        configLoadFailed:'تعذّر تحميل إعدادات الدفع. حدّث الصفحة وحاول مرة أخرى.',
       paymentFailed:'لم تكتمل عملية الدفع. حاول مرة أخرى.', paymentPending:'لا تزال عملية الدفع قيد المعالجة. حدّث الصفحة بعد قليل للتحقق مرة أخرى.', orderFailed:'حدث خطأ ما. حاول مرة أخرى.', detailsRequired:'يرجى تعبئة جميع البيانات المطلوبة.', fieldRequired:'هذا الحقل مطلوب.',
-       locLabel:'موقع التوصيل:', locGps:'استخدم موقعي الحالي', locSearchPh:'ابحث عن شارعك أو حيّك...', locSearchBtn:'بحث',
+       locLabel:'موقع التوصيل:', locGps:'استخدم موقعي الحالي للتوصيل',
        locTap:'اضغط على الخريطة لوضع الدبوس على موقع التوصيل، ثم اسحبه لضبطه.',
-       locDenied:'خدمة الموقع غير مفعّلة. ابحث عن عنوانك، أو اضغط على الخريطة لوضع الدبوس على موقع التوصيل.',
-       locUnavailable:'تعذّر تحديد موقعك. ابحث عن عنوانك، أو اضغط على الخريطة لوضع الدبوس.',
+       locDenied:'خدمة الموقع غير مفعّلة. اضغط على الخريطة لوضع الدبوس على موقع التوصيل.',
+       locUnavailable:'تعذّر تحديد موقعك. اضغط على الخريطة لوضع الدبوس على موقع التوصيل.',
        locLocating:'جارٍ تحديد موقعك…', locInside:'تم تأكيد موقع التوصيل: داخل نطاق التوصيل.',
        locOutside:'هذا الموقع خارج نطاق التوصيل. حرّك الدبوس، أو اختر الاستلام من الفرع.',
        locZoneDown:'التوصيل للمنزل غير متاح مؤقتاً. يرجى اختيار الاستلام من الفرع.',
        locNeedPin:'يرجى تحديد موقع التوصيل على الخريطة أولاً.', locSwitchPickup:'التحويل إلى الاستلام من الفرع',
-       locNoResults:'لم يتم العثور على أماكن مطابقة. جرّب شارعاً أو حيّاً قريباً، أو اضغط على الخريطة.',
-       locSearchFailed:'البحث عن العناوين غير متاح الآن. اضغط على الخريطة لوضع الدبوس.',
-       locSearchShort:'اكتب 3 أحرف على الأقل للبحث.', locSearching:'جارٍ البحث…',
        locMapFailed:'تعذّر تحميل الخريطة. تحقق من الاتصال، أو اختر الاستلام من الفرع.',
-       locInsideTag:'داخل نطاق التوصيل', locOutsideTag:'خارج نطاق التوصيل',
        includesTitle:'تشمل هذه الوجبة تلقائياً:', includesText:'شوربة أعشاب البحر، أرز مقلي بالبيض، نودلز، سلطة وماء',
        descTemplate:'{name} محضّرة بعناية، تُقدَّم مع أرز مطهو، سلطة، شوربة وماء.' },
     ur:{ loading:'لوڈ ہو رہا ہے', explore:'مینو دیکھیں', allCategories:'تمام زمرے',
@@ -1073,24 +1053,21 @@ const STR = {
        checkoutTitle:'چیک آؤٹ', promoLabel:'پرومو کوڈ', promoPlaceholder:'کوڈ درج کریں', promoApply:'لاگو کریں', promoRemove:'ہٹائیں', promoApplied:'کوڈ {c} لاگو ہو گیا', promoDiscount:'رعایت', promoInvalid:'یہ کوڈ درست نہیں ہے۔', promoInactive:'یہ کوڈ فعال نہیں ہے۔', promoExpired:'اس کوڈ کی میعاد ختم ہو چکی ہے۔', promoMin:'اس کوڈ کے لیے کم از کم {m} کا آرڈر ضروری ہے۔', promoUsedUp:'یہ کوڈ مکمل استعمال ہو چکا ہے۔', promoRemoved:'یہ پرومو کوڈ اب اس آرڈر پر استعمال نہیں ہو سکتا۔', promoFailed:'کوڈ چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔', optinText:'مجھے مینو اپڈیٹس اور آفرز واٹس ایپ پر بھیجیں', closedNow:'ہم اس وقت بند ہیں۔', opensToday:'ہم آج {t} بجے کھلیں گے۔', opensTomorrow:'ہم کل {t} بجے کھلیں گے۔', opensOn:'ہم {d} کو {t} بجے کھلیں گے۔', orderingPaused:'آرڈرز فی الحال بند ہیں۔ براہ کرم تھوڑی دیر بعد دیکھیں۔', mapLayerEn:'Map (English)', removeMeal:'یہ کھانا ہٹائیں', mapLayerMap:'نقشہ', mapLayerSat:'سیٹلائٹ', bistroLabel:'ہمارا بسٹرو', coStep1Title:'آپ کا آرڈر', coStep2Title:'آپ کا مقام', coStep2PickupTitle:'ہماری برانچ کا مقام', coNext:'اگلا', coTotal:'کل:', pickupMapLabel:'نقشے پر ہماری برانچ', pickupMapFailed:'نقشہ لوڈ نہیں ہو سکا۔',
        fullName:'پورا نام:', fullNamePh:'اپنا نام درج کریں...', mobileNumber:'موبائل نمبر (واٹس ایپ/کال):',
        deliveryAddress:'ڈیلیوری پتہ:', deliveryAddressPh:'محلہ، گلی، عمارت/ولا نمبر، اپارٹمنٹ...',
+       deliveryNote:'پتے کی تفصیلات (اختیاری):', deliveryNotePh:'عمارت/ولا، اپارٹمنٹ، منزل، قریبی نشانی...',
        paymentMethod:'ادائیگی کا طریقہ:', paymentProvider:'Moyasar کے ذریعے محفوظ کارڈ ادائیگی',
        payBtn:'محفوظ ادائیگی جاری رکھیں', processingPayment:'محفوظ ادائیگی تیار ہو رہی ہے…', paymentDone:'ادائیگی کی تصدیق ہو گئی۔',
        paymentCancel:'آرڈر کی تفصیلات پر واپس جائیں', paymentNotConfigured:'آن لائن ادائیگی دستیاب نہیں۔ براہ کرم ریسٹورنٹ سے رابطہ کریں۔',
        configLoadFailed:'چیک آؤٹ کی ترتیبات لوڈ نہیں ہو سکیں۔ صفحہ ریفریش کرکے دوبارہ کوشش کریں۔',
       paymentFailed:'ادائیگی مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔', paymentPending:'ادائیگی ابھی جاری ہے۔ دوبارہ جانچنے کے لیے تھوڑی دیر بعد صفحہ ریفریش کریں۔', orderFailed:'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔', detailsRequired:'براہ کرم تمام ضروری معلومات پُر کریں۔', fieldRequired:'یہ خانہ ضروری ہے۔',
-       locLabel:'ڈیلیوری کا مقام:', locGps:'میرا موجودہ مقام استعمال کریں', locSearchPh:'اپنی گلی یا علاقہ تلاش کریں...', locSearchBtn:'تلاش',
+       locLabel:'ڈیلیوری کا مقام:', locGps:'ڈیلیوری کے لیے میرا موجودہ مقام استعمال کریں',
        locTap:'ڈیلیوری کی جگہ پر پن لگانے کے لیے نقشے پر ٹیپ کریں، پھر اسے کھینچ کر درست کریں۔',
-       locDenied:'مقام کی رسائی بند ہے۔ اپنا پتہ تلاش کریں، یا ڈیلیوری کی جگہ پر پن لگانے کے لیے نقشے پر ٹیپ کریں۔',
-       locUnavailable:'آپ کا مقام معلوم نہیں ہو سکا۔ اپنا پتہ تلاش کریں، یا نقشے پر پن لگائیں۔',
+       locDenied:'مقام کی رسائی بند ہے۔ ڈیلیوری کی جگہ پر پن لگانے کے لیے نقشے پر ٹیپ کریں۔',
+       locUnavailable:'آپ کا مقام معلوم نہیں ہو سکا۔ ڈیلیوری کی جگہ پر پن لگانے کے لیے نقشے پر ٹیپ کریں۔',
        locLocating:'آپ کا مقام تلاش کیا جا رہا ہے…', locInside:'ڈیلیوری کا مقام تصدیق شدہ: ہمارے ڈیلیوری علاقے کے اندر۔',
        locOutside:'یہ مقام ہمارے ڈیلیوری علاقے سے باہر ہے۔ پن کو ہٹائیں، یا برانچ سے پک اپ منتخب کریں۔',
        locZoneDown:'ہوم ڈیلیوری عارضی طور پر دستیاب نہیں۔ براہ کرم برانچ سے پک اپ منتخب کریں۔',
        locNeedPin:'پہلے نقشے پر ڈیلیوری کا مقام منتخب کریں۔', locSwitchPickup:'برانچ سے پک اپ پر جائیں',
-       locNoResults:'کوئی مطابقت رکھنے والی جگہ نہیں ملی۔ قریبی گلی یا علاقہ آزمائیں، یا نقشے پر ٹیپ کریں۔',
-       locSearchFailed:'پتہ تلاش کرنے کی سہولت ابھی دستیاب نہیں۔ نقشے پر ٹیپ کرکے پن لگائیں۔',
-       locSearchShort:'تلاش کے لیے کم از کم 3 حروف لکھیں۔', locSearching:'تلاش کی جا رہی ہے…',
        locMapFailed:'نقشہ لوڈ نہیں ہو سکا۔ کنکشن چیک کریں، یا برانچ سے پک اپ منتخب کریں۔',
-       locInsideTag:'ڈیلیوری علاقے میں', locOutsideTag:'ڈیلیوری علاقے سے باہر',
        includesTitle:'یہ کھانا خودکار طور پر شامل کرتا ہے:', includesText:'سمندری کائی کا سوپ، انڈے والے فرائیڈ رائس، نوڈلز، سلاد اور پانی',
        descTemplate:'{name} — شیف کے ہاتھوں تیار، ابلے چاول، سلاد، سوپ اور پانی کے ساتھ پیش کیا جاتا ہے۔' },
     zh:{ loading:'加载中', explore:'查看菜单', allCategories:'全部分类',
@@ -1112,24 +1089,21 @@ const STR = {
        checkoutTitle:'结账', promoLabel:'优惠码', promoPlaceholder:'输入优惠码', promoApply:'使用', promoRemove:'移除', promoApplied:'已使用优惠码 {c}', promoDiscount:'优惠', promoInvalid:'此优惠码无效。', promoInactive:'此优惠码未启用。', promoExpired:'此优惠码已过期。', promoMin:'此优惠码需订单满 {m}。', promoUsedUp:'此优惠码已被用完。', promoRemoved:'此优惠码已不能用于本订单。', promoFailed:'无法检查优惠码，请重试。', optinText:'通过 WhatsApp 向我发送菜单更新和优惠', closedNow:'我们现在已打烊。', opensToday:'今天 {t} 营业。', opensTomorrow:'明天 {t} 营业。', opensOn:'{d} {t} 营业。', orderingPaused:'暂时停止接单，请稍后再来。', mapLayerEn:'Map (English)', mapLayerGoogle:'Google 地图', removeMeal:'删除此餐点', mapLayerMap:'地图', mapLayerSat:'卫星', bistroLabel:'我们的餐厅', coStep1Title:'您的订单', coStep2Title:'您的位置', coStep2PickupTitle:'我们分店的位置', coNext:'下一步', coTotal:'合计：', pickupMapLabel:'地图上的分店位置', pickupMapFailed:'地图无法加载。',
        fullName:'姓名：', fullNamePh:'请输入您的姓名…', mobileNumber:'手机号码（WhatsApp/通话）：',
        deliveryAddress:'送货地址：', deliveryAddressPh:'小区、街道、楼栋/别墅号、公寓号…',
+       deliveryNote:'地址详情（选填）：', deliveryNotePh:'楼栋/别墅号、公寓号、楼层、附近地标…',
        paymentMethod:'付款方式：', paymentProvider:'通过 Moyasar 安全银行卡付款',
        payBtn:'继续安全付款', processingPayment:'正在准备安全付款…', paymentDone:'付款已确认。',
        paymentCancel:'返回订单详情', paymentNotConfigured:'暂无法在线付款，请联系餐厅。',
        configLoadFailed:'无法加载结账设置。请刷新页面后重试。',
       paymentFailed:'付款未完成，请重试。', paymentPending:'付款仍在处理中。请稍后刷新此页面再次查询。', orderFailed:'出错了，请重试。', detailsRequired:'请填写所有必填信息。', fieldRequired:'此项为必填项。',
-       locLabel:'配送位置：', locGps:'使用我的当前位置', locSearchPh:'搜索您的街道或区域…', locSearchBtn:'搜索',
+       locLabel:'配送位置：', locGps:'使用我的当前位置用于配送',
        locTap:'点击地图，把图钉放在您的收货位置，然后拖动微调。',
-       locDenied:'定位权限已关闭。请搜索您的地址，或点击地图放置图钉。',
-       locUnavailable:'无法获取您的位置。请搜索地址，或点击地图放置图钉。',
+       locDenied:'定位权限已关闭。请点击地图，把图钉放在您的收货位置。',
+       locUnavailable:'无法获取您的位置。请点击地图，把图钉放在您的收货位置。',
        locLocating:'正在获取您的位置…', locInside:'配送位置已确认：在配送范围内。',
        locOutside:'该位置超出配送范围。请移动图钉，或改为到店自取。',
        locZoneDown:'送货上门暂时不可用，请选择到店自取。',
        locNeedPin:'请先在地图上设置配送位置。', locSwitchPickup:'改为到店自取',
-       locNoResults:'未找到匹配的地点。请尝试附近的街道或区域，或点击地图。',
-       locSearchFailed:'地址搜索暂不可用。请点击地图放置图钉。',
-       locSearchShort:'请至少输入 3 个字符再搜索。', locSearching:'搜索中…',
        locMapFailed:'地图无法加载。请检查网络，或选择到店自取。',
-       locInsideTag:'在配送范围内', locOutsideTag:'超出配送范围',
        includesTitle:'此套餐自动包含：', includesText:'紫菜汤、蛋炒饭、面条、沙拉和水',
        descTemplate:'{name}，主厨精心制作，配米饭、沙拉、汤和瓶装水。' },
 };
@@ -2582,12 +2556,12 @@ const checkoutOverlay = document.getElementById('checkoutOverlay');
 
 /* ---------- DELIVERY LOCATION: pin, GPS, address search, zone guard ----------
    Home delivery needs a pin inside the delivery zone (GET /api/config -> deliveryZone). The customer can use
-   their GPS, search an address (GET /api/geocode, only when they press Search) or tap / drag the pin on the map.
+   their GPS (asked for as soon as this page opens) or tap / drag the pin on the map.
    The pay button stays locked until the pin is inside the zone, and POST /api/orders checks it again on the
    server, so this block is the friendly part and the server is the lock. */
 let deliveryPin = null;          // { lat, lng, rejected? } the spot the customer chose
 let locNotice = '';              // '' | 'locating' | 'gpsDenied' | 'gpsUnavailable' | 'mapFailed'
-let locMap = null, locMarker = null, locLeafletPromise = null, locSearchBusy = false;
+let locMap = null, locMarker = null, locLeafletPromise = null, locAutoAsked = false;
 
 function locActive(){ return orderType === 'delivery' && DELIVERY_ZONE.enforced; }
 
@@ -2628,16 +2602,24 @@ function updatePayGuard(){
   document.getElementById('checkoutPayBtn').disabled = deliveryGuardState() !== 'ok';
 }
 
+// With the map pin the text box is only an optional note (building, apartment, floor, landmark); without the pin
+// (delivery area switched off) it is the whole address, so it keeps its old wording.
+function renderAddressLabels(){
+  const t = STR[lang];
+  const pinMode = locActive();
+  document.getElementById('addressLabel').textContent = pinMode ? t.deliveryNote : t.deliveryAddress;
+  document.getElementById('checkoutAddress').placeholder = pinMode ? t.deliveryNotePh : t.deliveryAddressPh;
+}
+
 function renderLocation(){
   const active = locActive();
+  renderAddressLabels();
   document.getElementById('locBlock').hidden = !active;
   if(active){
     const t = STR[lang];
     document.getElementById('locLabel').textContent = t.locLabel;
     document.getElementById('locGpsBtn').textContent = t.locGps;
     document.getElementById('locGpsBtn').disabled = locNotice === 'locating';
-    document.getElementById('locSearchInput').placeholder = t.locSearchPh;
-    document.getElementById('locSearchBtn').textContent = t.locSearchBtn;
     document.getElementById('locPickupBtn').textContent = t.locSwitchPickup;
 
     const state = deliveryGuardState();
@@ -2881,6 +2863,30 @@ function setPin(lat, lng, opts = {}){
   }
   locNotice = '';
   renderLocation();
+  if(moved) prefetchStreet();
+}
+
+/* Street name for the pin. The server (GET /api/reverse-geocode) looks it up and it becomes part of the delivery
+   address text the restaurant sees. It is fetched a moment after the pin settles, and again at pay time if it is
+   not here yet. A failed lookup is forgotten so it can be tried again; the order never waits on it for long. */
+const streetLookups = new Map();   // "lat,lng" -> Promise<string>
+let streetTimer = null;
+function streetFor(pin){
+  const key = `${pin.lat},${pin.lng}`;
+  if(!streetLookups.has(key)){
+    const lookup = fetch(`${API_BASE}/api/reverse-geocode?lat=${encodeURIComponent(pin.lat)}&lng=${encodeURIComponent(pin.lng)}`)
+      .then(res=>res.ok ? res.json() : Promise.reject(new Error(`Street lookup failed (${res.status})`)))
+      .then(data=>String((data && data.street) || '').trim())
+      .catch(err=>{ console.error('Could not find the street name:', err); streetLookups.delete(key); return ''; });
+    streetLookups.set(key, lookup);
+  }
+  return streetLookups.get(key);
+}
+function prefetchStreet(){
+  clearTimeout(streetTimer);
+  if(!deliveryPin || deliveryGuardState() !== 'ok') return;
+  const pin = deliveryPin;
+  streetTimer = setTimeout(()=>{ streetFor(pin); }, 500);
 }
 
 function useMyLocation(){
@@ -2894,62 +2900,6 @@ function useMyLocation(){
     locNotice = err && err.code === 1 ? 'gpsDenied' : 'gpsUnavailable';
     renderLocation();
   }, { enableHighAccuracy:true, timeout:12000, maximumAge:60000 });
-}
-
-/* Address search (only when the customer presses Search: the free OpenStreetMap service forbids search-as-you-type) */
-function showSearchMsg(text){
-  const el = document.getElementById('locSearchMsg');
-  el.textContent = text || '';
-  el.hidden = !text;
-}
-function renderSearchResults(results){
-  const list = document.getElementById('locResults');
-  list.replaceChildren();
-  results.forEach(r=>{
-    const item = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dir = 'auto';
-    btn.appendChild(document.createTextNode(String(r.label || '')));
-    if(r.inside === true || r.inside === false){
-      const tag = document.createElement('span');
-      tag.className = 'tag ' + (r.inside ? 'in' : 'out');
-      tag.textContent = r.inside ? STR[lang].locInsideTag : STR[lang].locOutsideTag;
-      btn.appendChild(tag);
-    }
-    btn.addEventListener('click', ()=>{
-      list.hidden = true;
-      showSearchMsg('');
-      ensureLocMap().catch(()=>{}).then(()=>setPin(r.lat, r.lng, { pan:true }));
-    });
-    item.appendChild(btn);
-    list.appendChild(item);
-  });
-  list.hidden = !results.length;
-}
-async function searchAddress(){
-  if(locSearchBusy) return;
-  const t = STR[lang];
-  const q = document.getElementById('locSearchInput').value.trim();
-  const btn = document.getElementById('locSearchBtn');
-  document.getElementById('locResults').hidden = true;
-  if(q.length < 3){ showSearchMsg(t.locSearchShort); return; }
-  locSearchBusy = true; btn.disabled = true; showSearchMsg(t.locSearching);
-  try{
-    const res = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(lang)}`);
-    const data = await res.json().catch(()=>({}));
-    if(!res.ok) throw new Error(data.error || `Search failed (${res.status})`);
-    const results = (Array.isArray(data.results) ? data.results : [])
-      .map(r=>({ label:r.label, lat:Number(r.lat), lng:Number(r.lng), inside:r.inside }))
-      .filter(r=>Number.isFinite(r.lat) && Number.isFinite(r.lng));
-    renderSearchResults(results);
-    showSearchMsg(results.length ? '' : t.locNoResults);
-  }catch(err){
-    console.error('Address search failed:', err);
-    showSearchMsg(t.locSearchFailed);
-  }finally{
-    locSearchBusy = false; btn.disabled = false;
-  }
 }
 
 /* Pick-up: a map with the branch pin set in Admin -> Contact (no pin set yet: only the address is shown) */
@@ -2981,13 +2931,20 @@ function initLocation(){
   renderLocation();
   if(!locActive()) return;
   ensureLocMap().catch(err=>{ console.error('Could not load the map:', err); locNotice = 'mapFailed'; renderLocation(); });
-  // Never pop up a permission prompt by surprise: only locate by itself when the browser already allows it.
-  if(!deliveryPin && navigator.permissions && navigator.permissions.query){
-    navigator.permissions.query({ name:'geolocation' }).then(p=>{
-      if(deliveryPin || !locActive()) return;
-      if(p.state === 'granted') useMyLocation();
-      else if(p.state === 'denied'){ locNotice = 'gpsDenied'; renderLocation(); }
-    }).catch(()=>{ /* not supported: the button still works */ });
+  // Ask for the customer's location as soon as the map page opens (the browser shows its own permission prompt).
+  // If they say no, or the first try fails, the button and the pin still work and we do not keep asking.
+  if(!deliveryPin){
+    const askOnce = ()=>{ if(deliveryPin || !locActive() || locAutoAsked) return; locAutoAsked = true; useMyLocation(); };
+    if(navigator.permissions && navigator.permissions.query){
+      navigator.permissions.query({ name:'geolocation' }).then(p=>{
+        if(deliveryPin || !locActive()) return;
+        if(p.state === 'granted') useMyLocation();
+        else if(p.state === 'denied'){ locNotice = 'gpsDenied'; renderLocation(); }
+        else askOnce();
+      }).catch(askOnce);   // the permissions API is not supported here: ask directly
+    }else{
+      askOnce();
+    }
   }
 }
 
@@ -3000,8 +2957,6 @@ function switchToPickup(){
   document.getElementById('checkoutStatusNote').textContent = '';
 }
 document.getElementById('locGpsBtn').addEventListener('click', useMyLocation);
-document.getElementById('locSearchBtn').addEventListener('click', searchAddress);
-document.getElementById('locSearchInput').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); searchAddress(); } });
 document.getElementById('locPickupBtn').addEventListener('click', switchToPickup);
 
 /* ---- the two checkout steps ---- */
@@ -3077,8 +3032,6 @@ function refreshCheckoutStaticText(){
   document.getElementById('nameLabel').textContent = STR[lang].fullName;
   document.getElementById('checkoutName').placeholder = STR[lang].fullNamePh;
   document.getElementById('phoneLabel').textContent = STR[lang].mobileNumber;
-  document.getElementById('addressLabel').textContent = STR[lang].deliveryAddress;
-  document.getElementById('checkoutAddress').placeholder = STR[lang].deliveryAddressPh;
   document.getElementById('paymentLabel').textContent = STR[lang].paymentMethod;
   document.getElementById('paymentMethodText').textContent = STR[lang].paymentProvider;
   document.getElementById('moyasarCancelBtn').textContent = STR[lang].paymentCancel;
@@ -3322,13 +3275,13 @@ REQUIRED_CHECKOUT_FIELDS.forEach(id=>{
 document.getElementById('checkoutPayBtn').addEventListener('click', async ()=>{
   const name = document.getElementById('checkoutName').value.trim();
   const phone = document.getElementById('checkoutPhone').value.trim();
-  const address = document.getElementById('checkoutAddress').value.trim();
+  const note = document.getElementById('checkoutAddress').value.trim();   // optional with a pin; the whole address without one
   const statusNote = document.getElementById('checkoutStatusNote');
   const payBtn = document.getElementById('checkoutPayBtn');
 
   clearCheckoutFieldErrors();
   const fieldErrors = checkoutContactErrors();
-  if(orderType==='delivery' && !address) fieldErrors.checkoutAddress = STR[lang].fieldRequired;
+  if(orderType==='delivery' && !deliveryPin && !note) fieldErrors.checkoutAddress = STR[lang].fieldRequired;
   const invalidFields = Object.keys(fieldErrors);
   if(invalidFields.length){
     invalidFields.forEach(id=>markCheckoutFieldInvalid(id, fieldErrors[id]));
@@ -3363,12 +3316,19 @@ document.getElementById('checkoutPayBtn').addEventListener('click', async ()=>{
   payBtn.textContent = STR[lang].processingPayment;
   statusNote.textContent = '';
 
+  // The address the restaurant sees: the customer's note + the street name found for the pin. If both are empty the
+  // server fills it in from the pin ("Map pin: lat, lng"), so the street lookup never blocks an order for long.
+  const street = orderType==='delivery' && deliveryPin
+    ? await Promise.race([streetFor(deliveryPin), new Promise(resolve=>setTimeout(()=>resolve(''), 4000))])
+    : '';
+  const addressText = [note, street].filter(Boolean).join(', ');
+
   const payload = {
     customer_name: name,
     customer_phone: phone,
     payment_method: 'moyasar',
     delivery_type: orderType,
-    delivery_address: orderType==='delivery' ? address : null,
+    delivery_address: orderType==='delivery' ? addressText : null,
     delivery_lat: orderType==='delivery' && deliveryPin ? deliveryPin.lat : null,
     delivery_lng: orderType==='delivery' && deliveryPin ? deliveryPin.lng : null,
     whatsapp_optin: document.getElementById('coOptin').checked,

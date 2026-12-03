@@ -49,7 +49,7 @@ const paymentWebhookLimiter = rateLimit({
 // POST /api/orders
 // body: {
 //   customer_name, customer_phone, delivery_type: 'pickup'|'delivery',
-//   delivery_address (required if delivery_type === 'delivery'),
+//   delivery_address (text for staff: street name + optional note; may be empty when a pin is sent, then it becomes "Map pin: lat, lng"),
 //   delivery_lat, delivery_lng (the customer's pin; required for delivery and must be inside the delivery zone),
 //   items: [{ menu_item_id, quantity }]
 // }
@@ -94,13 +94,11 @@ router.post('/orders', orderLimiter, async (req, res) => {
   if (delivery_type !== 'pickup' && delivery_type !== 'delivery') {
     return res.status(400).json({ error: 'delivery_type must be pickup or delivery' });
   }
-  if (delivery_type === 'delivery' && !delivery_address) {
-    return res.status(400).json({ error: 'delivery_address is required for home delivery' });
-  }
 
   // Home delivery needs a pin inside the delivery zone. This runs before any order row exists and before the
   // payment form is ever offered, so an out-of-zone order can not reach payment however the request was made.
   let deliveryPoint = null;
+  let addressText = null;
   if (delivery_type === 'delivery') {
     const zoneCheck = await deliveryZone.checkDeliveryPoint(req.body.delivery_lat, req.body.delivery_lng);
     if (!zoneCheck.ok) {
@@ -108,6 +106,14 @@ router.post('/orders', orderLimiter, async (req, res) => {
       return res.status(zoneCheck.status).json({ error: zoneCheck.message, code: zoneCheck.code });
     }
     deliveryPoint = zoneCheck.point;
+
+    // The pin is the real address. The text is a helper (street name + the customer's optional note), so when it
+    // is empty it is filled in from the pin. Without a pin (delivery area switched off) the text is still required.
+    addressText = String(delivery_address || '').trim().slice(0, 500);
+    if (!addressText && deliveryPoint) addressText = `Map pin: ${deliveryPoint.lat}, ${deliveryPoint.lng}`;
+    if (!addressText) {
+      return res.status(400).json({ error: 'delivery_address is required for home delivery' });
+    }
   }
 
   // Every line must be an object with a whole-number menu_item_id. Without this check a body like
@@ -187,7 +193,7 @@ router.post('/orders', orderLimiter, async (req, res) => {
     customer_name,
     customer_phone,
     delivery_type,
-    delivery_address: delivery_type === 'delivery' ? delivery_address : null,
+    delivery_address: addressText,
     delivery_lat: deliveryPoint ? deliveryPoint.lat : null,   // the customer's confirmed pin
     delivery_lng: deliveryPoint ? deliveryPoint.lng : null,
     status: 'confirmed',   // new orders start as "Confirmed & preparing"

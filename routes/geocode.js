@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { searchPlaces } = require('../db/geo');
+const { searchPlaces, reverseGeocode, toPoint } = require('../db/geo');
 const deliveryZone = require('../db/delivery-zone');
 
 const router = express.Router();
@@ -51,6 +51,47 @@ router.get('/geocode', limiter, async (req, res) => {
   } catch (error) {
     console.error('Address search failed:', error.message);
     res.status(502).json({ error: 'Address search is not available right now. Tap the map to place the pin instead.', code: 'SEARCH_UNAVAILABLE' });
+  }
+});
+
+// GET /api/reverse-geocode?lat=<n>&lng=<n>                    (public, used by the checkout after the pin is set)
+// Returns { street } - a short street / area name for the pin (English, so the bill and admin screens stay readable),
+// or '' when the pin is outside the delivery zone or nothing is found. The checkout puts it in the delivery address.
+// Same politeness rules as the search: one Nominatim request per second app-wide (db/geo.js), answers cached by
+// position (about 11 m), and a per-visitor limit. Street names do not change, so the cache lives a day.
+const reverseLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many lookups. Please wait a moment.', code: 'REVERSE_RATE_LIMITED' },
+});
+const REVERSE_TTL_MS = 24 * 60 * 60 * 1000;
+const REVERSE_MAX = 1000;
+const reverseCache = new Map();   // "lat,lng" (4 decimals) -> { at, street }
+
+router.get('/reverse-geocode', reverseLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const point = toPoint(req.query.lat, req.query.lng);
+  if (!point) return res.status(400).json({ error: 'lat and lng are required.', code: 'BAD_POINT' });
+
+  try {
+    // Only look up places inside the delivery zone: that is all the checkout needs, and it stops this
+    // endpoint being used as a free worldwide lookup.
+    const zone = await deliveryZone.current();
+    if (zone.enforced && !zone.contains(point.lat, point.lng)) return res.json({ street: '' });
+
+    const key = `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`;
+    const hit = reverseCache.get(key);
+    if (hit && Date.now() - hit.at < REVERSE_TTL_MS) return res.json({ street: hit.street });
+
+    const street = await reverseGeocode(point.lat, point.lng, { lang: 'en' });
+    if (reverseCache.size >= REVERSE_MAX) reverseCache.delete(reverseCache.keys().next().value);
+    reverseCache.set(key, { at: Date.now(), street });
+    res.json({ street });
+  } catch (error) {
+    console.error('Street name lookup failed:', error.message);
+    res.status(502).json({ error: 'Street name lookup is not available right now.', code: 'REVERSE_UNAVAILABLE' });
   }
 });
 

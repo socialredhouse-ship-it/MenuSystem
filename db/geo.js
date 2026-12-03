@@ -87,6 +87,28 @@ function searchPlaces(query, { near = null, limit = 5, countrycodes = '', lang =
   );
 }
 
+// Short readable place name for a pin, e.g. "Al Mansourah St, Al Balad, Jeddah". Used as the delivery address text
+// when the customer shares a location and does not type anything. Returns '' when nothing useful is found.
+function shortAddress(row) {
+  const a = (row && row.address) || {};
+  const street = a.road || a.pedestrian || a.footway || a.residential || '';
+  const area = a.neighbourhood || a.suburb || a.quarter || a.city_district || '';
+  const city = a.city || a.town || a.village || a.municipality || a.state_district || '';
+  const parts = [street, area, city].filter((p, i, all) => p && all.indexOf(p) === i);
+  if (parts.length) return parts.join(', ');
+  return String((row && row.display_name) || '').split(',').slice(0, 3).map((s) => s.trim()).filter(Boolean).join(', ');
+}
+
+// Street / area name for a coordinate (Nominatim reverse lookup, same one-request-per-second queue as the search).
+async function reverseGeocode(lat, lng, { lang = 'en' } = {}) {
+  const point = toPoint(lat, lng);
+  if (!point) return '';
+  const params = new URLSearchParams({ format: 'jsonv2', lat: String(point.lat), lon: String(point.lng), zoom: '18', addressdetails: '1' });
+  const acceptLanguage = /^[a-z]{2}$/i.test(lang) ? lang.toLowerCase() : 'en';
+  const row = await throttled(() => fetchJson(`${NOMINATIM_URL}/reverse?${params}`, 7000, acceptLanguage));
+  return shortAddress(row).slice(0, 200);
+}
+
 // Best-effort position for a free-text delivery address ("Neighborhood, street, building, apartment").
 // Long address text often finds nothing, so the leading parts (apartment, building) are dropped one by one,
 // up to 3 tries in total. Returns { lat, lng } or null.
@@ -148,4 +170,4 @@ async function getRoute(from, to) {
   return value;
 }
 
-module.exports = { toCoord, toPoint, searchPlaces, geocodeAddress, getRoute };
+module.exports = { toCoord, toPoint, searchPlaces, reverseGeocode, geocodeAddress, getRoute };
